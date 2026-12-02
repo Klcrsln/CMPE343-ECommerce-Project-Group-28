@@ -83,16 +83,23 @@ INSERT INTO coupons (coupon_id, coupon_code, discount_type, discount_value) VALU
 -- Sample completed purchases. Coupon is attached after its user_coupons row exists.
 INSERT INTO orders
 (order_id, user_id, user_coupon_id, subtotal, vat_total, shipping_fee,
- coupon_discount, grand_total, wheel_spun, created_at)
+ coupon_discount, grand_total, delivery_address, payment_method, status,
+ wheel_spun, created_at)
 VALUES
-(1, 1, NULL, 2499.90, 499.98, 0.00, 0.00, 2999.88, TRUE, '2026-11-28 14:30:00'),
-(2, 1, NULL, 399.00, 79.80, 49.90, 25.00, 503.70, FALSE, '2026-11-29 16:45:00');
+(1, 1, NULL, 2499.90, 499.98, 0.00, 0.00, 2999.88,
+ 'Example Street 10, Istanbul, Türkiye', 'COD', 'DELIVERED',
+ TRUE, '2026-11-28 14:30:00'),
+
+(2, 1, NULL, 399.00, 79.80, 49.90, 25.00, 503.70,
+ 'Example Avenue 25, Istanbul, Türkiye', 'COD', 'DELIVERED',
+ FALSE, '2026-11-29 16:45:00');
 
 INSERT INTO order_items
-(order_item_id, order_id, product_id, product_name, quantity, unit_price, vat_rate)
+(order_item_id, order_id, product_id, product_name, quantity,
+ unit_price, vat_rate, line_total)
 VALUES
-(1, 1, 1, 'Office Desk', 1, 2499.90, 20.00),
-(2, 2, 31, 'Wireless Mouse', 1, 399.00, 20.00);
+(1, 1, 1, 'Office Desk', 1, 2499.90, 20.00, 2999.88),
+(2, 2, 31, 'Wireless Mouse', 1, 399.00, 20.00, 478.80);
 
 -- The first completed order generated a coupon; the second order used it.
 INSERT INTO user_coupons
