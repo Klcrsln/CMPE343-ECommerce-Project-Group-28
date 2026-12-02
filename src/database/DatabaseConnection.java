@@ -1,31 +1,39 @@
-
 package database;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 
-public class DatabaseConnection {
+public final class DatabaseConnection {
 
     private static final String DEFAULT_URL =
-            "jdbc:mysql://localhost:3306/ecommerce_db?useSSL=false&serverTimezone=Europe/Istanbul";
+            "jdbc:mysql://localhost:3306/ecommerce_db"
+            + "?useSSL=false"
+            + "&serverTimezone=Europe/Istanbul"
+            + "&allowPublicKeyRetrieval=true";
+
+    private static final String DEFAULT_USER = "myuser";
+    private static final String DEFAULT_PASSWORD = "1234";
+
+    private DatabaseConnection() {
+        // Utility class; do not instantiate.
+    }
 
     public static Connection getConnection() throws SQLException {
-
-        String url = System.getenv("DB_URL");
-        String user = System.getenv("DB_USER");
-        String password = System.getenv("DB_PASSWORD");
-
-        if (url == null || url.isEmpty()) {
-            url = DEFAULT_URL;
-        }
-
-        if (user == null || password == null) {
-            throw new SQLException(
-                    "Database credentials are not configured. Set DB_USER and DB_PASSWORD."
-            );
-        }
+        String url = getSetting("DB_URL", DEFAULT_URL);
+        String user = getSetting("DB_USER", DEFAULT_USER);
+        String password = getSetting("DB_PASSWORD", DEFAULT_PASSWORD);
 
         return DriverManager.getConnection(url, user, password);
+    }
+
+    private static String getSetting(String name, String defaultValue) {
+        String value = System.getenv(name);
+
+        if (value == null || value.isBlank()) {
+            return defaultValue;
+        }
+
+        return value.trim();
     }
 }
