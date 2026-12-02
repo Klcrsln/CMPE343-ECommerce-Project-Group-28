@@ -13,7 +13,8 @@ public class CartDAO {
                      "p.name, p.price, p.vat_rate, p.stock " +
                      "FROM cart_items c " +
                      "JOIN products p ON c.product_id = p.product_id " +
-                     "WHERE c.user_id = ? AND p.is_active = TRUE";
+                     "WHERE c.user_id = ? AND p.is_active = TRUE " +
+                     "ORDER BY c.product_id ASC";
 
         try (PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, userId);
@@ -35,6 +36,37 @@ public class CartDAO {
         return items;
     }
 
+    public List<CartItem> lockAndGetCartItemsByUserId(Connection conn, int userId) throws SQLException {
+        List<CartItem> items = new ArrayList<>();
+        String sql = "SELECT user_id, product_id, quantity FROM cart_items " +
+                     "WHERE user_id = ? ORDER BY product_id ASC FOR UPDATE";
+
+        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, userId);
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    items.add(new CartItem(
+                        rs.getInt("user_id"),
+                        rs.getInt("product_id"),
+                        rs.getInt("quantity")
+                    ));
+                }
+            }
+        }
+        return items;
+    }
+
+    public boolean itemExists(Connection conn, int userId, int productId) throws SQLException {
+        String sql = "SELECT 1 FROM cart_items WHERE user_id = ? AND product_id = ?";
+        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, userId);
+            stmt.setInt(2, productId);
+            try (ResultSet rs = stmt.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
     public boolean addOrUpdateItem(Connection conn, int userId, int productId, int quantityToAdd) throws SQLException {
         String sql = "INSERT INTO cart_items (user_id, product_id, quantity) VALUES (?, ?, ?) " +
                      "ON DUPLICATE KEY UPDATE quantity = quantity + ?";
@@ -53,7 +85,7 @@ public class CartDAO {
             stmt.setInt(1, newQuantity);
             stmt.setInt(2, userId);
             stmt.setInt(3, productId);
-            return stmt.executeUpdate() > 0;
+            return stmt.executeUpdate() >= 0;
         }
     }
 
@@ -70,7 +102,7 @@ public class CartDAO {
         String sql = "DELETE FROM cart_items WHERE user_id = ?";
         try (PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, userId);
-            return stmt.executeUpdate() > 0;
+            return stmt.executeUpdate() >= 0;
         }
     }
 }
