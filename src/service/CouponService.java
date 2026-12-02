@@ -27,9 +27,6 @@ public class CouponService {
         if (coupon == null) {
             return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         }
-        if (coupon.getMinOrderAmount() != null && subtotal.compareTo(coupon.getMinOrderAmount()) < 0) {
-            throw new IllegalStateException("Minimum order subtotal for this coupon is " + coupon.getMinOrderAmount() + " TL.");
-        }
 
         BigDecimal discount;
         if ("PERCENT".equalsIgnoreCase(coupon.getDiscountType())) {
@@ -61,14 +58,14 @@ public class CouponService {
                     }
                 }
 
-                List<Coupon> activeCoupons = couponDAO.getAllActiveCoupons(conn);
-                if (activeCoupons.isEmpty()) {
+                List<Coupon> availableCoupons = couponDAO.getAllCoupons(conn);
+                if (availableCoupons.isEmpty()) {
                     conn.commit();
                     return null;
                 }
 
                 if (random.nextInt(100) < 75) {
-                    Coupon won = activeCoupons.get(random.nextInt(activeCoupons.size()));
+                    Coupon won = availableCoupons.get(random.nextInt(availableCoupons.size()));
                     boolean assigned = couponDAO.assignCouponToUserOncePerOrder(conn, userId, won.getCouponId(), orderId);
                     if (!assigned) {
                         throw new IllegalStateException("Coupon already awarded for this order.");
