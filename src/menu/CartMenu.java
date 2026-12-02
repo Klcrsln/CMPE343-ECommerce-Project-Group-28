@@ -58,9 +58,17 @@ public class CartMenu {
                 switch (choice) {
                     case 1:
                         int updateId = InputHandler.readPositiveInt("Enter Product ID to update: ");
-                        int newQty = InputHandler.readInt("Enter new quantity (0 to remove): ");
+                        int newQty = InputHandler.readInt("Enter new quantity (0 to remove item): ");
+                        if (newQty < 0) {
+                            System.out.println("Invalid input: Quantity cannot be negative. Enter 0 to remove.");
+                            break;
+                        }
                         cartService.updateItemQuantity(userId, updateId, newQty);
-                        System.out.println("Cart updated successfully.");
+                        if (newQty == 0) {
+                            System.out.println("Item removed from cart.");
+                        } else {
+                            System.out.println("Item quantity updated successfully.");
+                        }
                         break;
                     case 2:
                         int removeId = InputHandler.readPositiveInt("Enter Product ID to remove: ");
@@ -68,15 +76,15 @@ public class CartMenu {
                         System.out.println("Item removed from cart.");
                         break;
                     case 3:
-                        System.out.println("Proceeding to Checkout...");
-                        return;
+                        CheckoutMenu.show(userId);
+                        break;
                     case 0:
                         return;
                     default:
-                        System.out.println("Invalid option! Please try again.");
+                        System.out.println("Invalid option! Please enter 0, 1, 2, or 3.");
                 }
             } catch (Exception e) {
-                System.out.println("Error: " + e.getMessage());
+                System.out.println("Operation failed: " + e.getMessage());
             }
         }
     }

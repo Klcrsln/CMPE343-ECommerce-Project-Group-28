@@ -17,7 +17,17 @@ public class CartService {
     private static final BigDecimal FREE_SHIPPING_THRESHOLD = new BigDecimal("500.00");
     private static final BigDecimal STANDARD_SHIPPING_FEE = new BigDecimal("49.90");
 
+    private void validateIds(int userId, int productId) {
+        if (userId <= 0) {
+            throw new IllegalArgumentException("Invalid user ID.");
+        }
+        if (productId <= 0) {
+            throw new IllegalArgumentException("Invalid product ID.");
+        }
+    }
+
     public void addToCart(int userId, int productId, int quantity) throws Exception {
+        validateIds(userId, productId);
         if (quantity <= 0) {
             throw new IllegalArgumentException("Quantity must be at least 1.");
         }
@@ -39,51 +49,65 @@ public class CartService {
     }
 
     public void updateItemQuantity(int userId, int productId, int newQuantity) throws Exception {
+        validateIds(userId, productId);
         if (newQuantity < 0) {
             throw new IllegalArgumentException("Quantity cannot be negative! Enter 0 to remove the item.");
         }
 
         try (Connection conn = DatabaseConnection.getConnection()) {
+            if (!cartDAO.itemExists(conn, userId, productId)) {
+                throw new IllegalArgumentException("Product ID " + productId + " is not in your cart.");
+            }
+
             if (newQuantity == 0) {
                 boolean removed = cartDAO.removeItem(conn, userId, productId);
                 if (!removed) {
-                    throw new IllegalArgumentException("Item not found in your cart.");
+                    throw new SQLException("Failed to remove item from cart.");
                 }
                 return;
             }
 
             int stock = getProductStock(conn, productId);
             if (newQuantity > stock) {
-                throw new IllegalStateException("Insufficient stock! Maximum allowed: " + stock);
+                throw new IllegalStateException("Insufficient stock! Maximum available: " + stock);
             }
 
-            boolean updated = cartDAO.updateQuantity(conn, userId, productId, newQuantity);
-            if (!updated) {
-                throw new IllegalArgumentException("Item not found in your cart or could not be updated.");
-            }
+            cartDAO.updateQuantity(conn, userId, productId, newQuantity);
         }
     }
 
     public void removeFromCart(int userId, int productId) throws SQLException {
+        validateIds(userId, productId);
         try (Connection conn = DatabaseConnection.getConnection()) {
             boolean removed = cartDAO.removeItem(conn, userId, productId);
             if (!removed) {
-                throw new IllegalArgumentException("Item not found in your cart.");
+                throw new IllegalArgumentException("Product ID " + productId + " was not found in your cart.");
             }
         }
     }
 
     public List<CartItem> getCartItems(int userId) throws SQLException {
+        if (userId <= 0) {
+            throw new IllegalArgumentException("Invalid user ID.");
+        }
         try (Connection conn = DatabaseConnection.getConnection()) {
             return cartDAO.getCartItemsByUserId(conn, userId);
         }
     }
 
+    public BigDecimal calculateLineSubtotal(BigDecimal unitPrice, int quantity) {
+        return unitPrice.multiply(BigDecimal.valueOf(quantity)).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    public BigDecimal calculateLineVat(BigDecimal lineSubtotal, BigDecimal vatRate) {
+        BigDecimal vatRateDecimal = vatRate.divide(new BigDecimal("100"), 6, RoundingMode.HALF_UP);
+        return lineSubtotal.multiply(vatRateDecimal).setScale(2, RoundingMode.HALF_UP);
+    }
+
     public BigDecimal calculateSubtotal(List<CartItem> items) {
         BigDecimal subtotal = BigDecimal.ZERO;
         for (CartItem item : items) {
-            BigDecimal lineTotal = item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity()));
-            subtotal = subtotal.add(lineTotal);
+            subtotal = subtotal.add(calculateLineSubtotal(item.getUnitPrice(), item.getQuantity()));
         }
         return subtotal.setScale(2, RoundingMode.HALF_UP);
     }
@@ -91,9 +115,8 @@ public class CartService {
     public BigDecimal calculateTotalVat(List<CartItem> items) {
         BigDecimal totalVat = BigDecimal.ZERO;
         for (CartItem item : items) {
-            BigDecimal lineTotal = item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity()));
-            BigDecimal vatRateDecimal = item.getVatRate().divide(new BigDecimal("100"), 4, RoundingMode.HALF_UP);
-            totalVat = totalVat.add(lineTotal.multiply(vatRateDecimal));
+            BigDecimal lineSub = calculateLineSubtotal(item.getUnitPrice(), item.getQuantity());
+            totalVat = totalVat.add(calculateLineVat(lineSub, item.getVatRate()));
         }
         return totalVat.setScale(2, RoundingMode.HALF_UP);
     }
@@ -113,7 +136,7 @@ public class CartService {
                 if (rs.next()) {
                     return rs.getInt("stock");
                 }
-                throw new IllegalArgumentException("Product not found or inactive.");
+                throw new IllegalArgumentException("Product ID " + productId + " not found or inactive.");
             }
         }
     }
