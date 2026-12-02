@@ -8,7 +8,7 @@ import java.sql.SQLException;
 public class DatabaseConnection {
 
     private static final String DEFAULT_URL =
-            "jdbc:mysql://localhost:3306/ecommerce_db?useSSL=false&serverTimezone=Europe/Istanbul";
+           "jdbc:mysql://localhost:3306/ecommerce_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Europe/Istanbul";
 
     public static Connection getConnection() throws SQLException {
 
