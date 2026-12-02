@@ -68,7 +68,7 @@ public class CartMenu {
                         System.out.println("Item removed from cart.");
                         break;
                     case 3:
-                        System.out.println("Proceeding to Checkout...");
+                        CheckoutMenu.show(userId);
                         return;
                     case 0:
                         return;
