@@ -163,39 +163,45 @@ public class UserDAO {
         String name = rs.getString("name");
         String surname = rs.getString("surname");
         String email = rs.getString("email");
-
-        Role role = Role.valueOf(rs.getString("role"));
-
-        SellerStatus sellerStatus =
-                SellerStatus.valueOf(rs.getString("seller_status"));
-
+    
         LocalDateTime createdAt =
                 rs.getTimestamp("created_at").toLocalDateTime();
-
-        switch (role) {
-
-            case CUSTOMER:
-                return new Customer(userId, username, passwordHash,
-                        name, surname, email, sellerStatus, createdAt);
-
-            case SELLER:
-                if (sellerStatus != SellerStatus.APPROVED) {
-                    throw new SQLException("Invalid seller status.");
-                }
-
-                return new Seller(userId, username, passwordHash,
-                        name, surname, email, createdAt);
-
-            case ADMIN:
-                if (sellerStatus != SellerStatus.NONE) {
-                    throw new SQLException("Invalid admin status.");
-                }
-
-                return new Admin(userId, username, passwordHash,
-                        name, surname, email, createdAt);
-
-            default:
-                throw new SQLException("Unknown user role.");
+    
+        try {
+            Role role = Role.valueOf(rs.getString("role"));
+    
+            SellerStatus sellerStatus =
+                    SellerStatus.valueOf(rs.getString("seller_status"));
+    
+            switch (role) {
+    
+                case CUSTOMER:
+                    return new Customer(userId, username, passwordHash,
+                            name, surname, email, sellerStatus, createdAt);
+    
+                case SELLER:
+                    if (sellerStatus != SellerStatus.APPROVED) {
+                        throw new SQLException("Invalid seller status.");
+                    }
+    
+                    return new Seller(userId, username, passwordHash,
+                            name, surname, email, createdAt);
+    
+                case ADMIN:
+                    if (sellerStatus != SellerStatus.NONE) {
+                        throw new SQLException("Invalid admin status.");
+                    }
+    
+                    return new Admin(userId, username, passwordHash,
+                            name, surname, email, createdAt);
+    
+                default:
+                    throw new SQLException("Unknown user role.");
+            }
+    
+        } catch (IllegalArgumentException e) {
+            throw new SQLException(
+                    "Invalid user data for user ID: " + userId, e);
         }
     }
 }
