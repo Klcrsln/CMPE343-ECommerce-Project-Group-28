@@ -51,34 +51,44 @@ public class ProductDAO {
     }
 
     // Add a new product to database
-    public boolean addProduct(Product product) {
+    
+public int addProduct(Product product) {
 
-        String sql = "INSERT INTO products "
-                + "(seller_id, category_id, name, price, "
-                + "product_condition, vat_rate, stock, is_active) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+    String sql = "INSERT INTO products "
+            + "(seller_id, category_id, name, price, "
+            + "product_condition, vat_rate, stock, is_active) "
+            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
 
-        try (Connection connection = DatabaseConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+    try (Connection connection = DatabaseConnection.getConnection();
+         PreparedStatement statement = connection.prepareStatement(
+                 sql, java.sql.Statement.RETURN_GENERATED_KEYS)) {
 
-            statement.setInt(1, product.getSellerId());
-            statement.setInt(2, product.getCategoryId());
-            statement.setString(3, product.getName());
-            statement.setBigDecimal(4, product.getPrice());
-            statement.setString(5, product.getProductCondition());
-            statement.setBigDecimal(6, product.getVatRate());
-            statement.setInt(7, product.getStock());
-            statement.setBoolean(8, product.isActive());
+        statement.setInt(1, product.getSellerId());
+        statement.setInt(2, product.getCategoryId());
+        statement.setString(3, product.getName());
+        statement.setBigDecimal(4, product.getPrice());
+        statement.setString(5, product.getProductCondition());
+        statement.setBigDecimal(6, product.getVatRate());
+        statement.setInt(7, product.getStock());
+        statement.setBoolean(8, product.isActive());
 
-            int rowsAffected = statement.executeUpdate();
+        int rowsAffected = statement.executeUpdate();
 
-            return rowsAffected > 0;
-
-        } catch (SQLException e) {
-            e.printStackTrace();
-            return false;
+        if (rowsAffected > 0) {
+            try (ResultSet generatedKeys = statement.getGeneratedKeys()) {
+                if (generatedKeys.next()) {
+                    return generatedKeys.getInt(1);
+                }
+            }
         }
+
+        return -1;
+
+    } catch (SQLException e) {
+        e.printStackTrace();
+        return -1;
     }
+}
 
     public boolean updateProduct(Product product) {
 

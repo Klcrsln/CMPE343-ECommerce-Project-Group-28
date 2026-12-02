@@ -44,57 +44,45 @@ public class ProductCategoryTest {
             null
         );
 
-        // Add the product to database
-        boolean added = productDAO.addProduct(newProduct);
+        
+        // Add, update and delete a test product
 
-        if (added) {
+        int newProductId = productDAO.addProduct(newProduct);
+
+        if (newProductId != -1) {
+
             System.out.println("\nProduct added successfully!");
+            System.out.println("New Product ID: " + newProductId);
+
+            try {
+                newProduct.setProductId(newProductId);
+                newProduct.setName("Updated Test Product");
+                newProduct.setPrice(new BigDecimal("350.00"));
+                newProduct.setStock(20);
+
+                boolean updated = productDAO.updateProduct(newProduct);
+
+                if (updated) {
+                    System.out.println("\nProduct updated successfully!");
+                } else {
+                    System.out.println("\nProduct could not be updated!");
+                }
+
+            } finally {
+                boolean deleted = productDAO.deleteProduct(newProductId);
+
+                if (deleted) {
+                    System.out.println("\nTest Product deleted successfully!");
+                } else {
+                    System.out.println("\nTest Product could not be deleted!");
+                }
+            }
+
         } else {
             System.out.println("\nProduct could not be added!");
         }
 
-        // Check the new product count
-        products = productDAO.getAllProducts();
-
-        System.out.println("Updated Product Count: " + products.size());
-
-        Product productToUpdate = products.get(0);
-
-productToUpdate.setName("Updated Test Product");
-productToUpdate.setPrice(new BigDecimal("350.00"));
-productToUpdate.setStock(20);
-
-boolean updated = productDAO.updateProduct(productToUpdate);
-
-if (updated) {
-    System.out.println("\nProduct updated successfully!");
-} else {
-    System.out.println("\nProduct could not be updated!");
-}
-
-// Test delete product
-ArrayList<Product> currentProducts = productDAO.getAllProducts();
-
-Product testProduct = null;
-
-for (Product product : currentProducts) {
-    if (product.getName().equals("Test Product")) {
-        testProduct = product;
-        break;
-    }
-}
-
-if (testProduct != null) {
-    boolean deleted = productDAO.deleteProduct(testProduct.getProductId());
-
-    if (deleted) {
-        System.out.println("\nTest Product deleted successfully!");
-    } else {
-        System.out.println("\nTest Product could not be deleted!");
-    }
-} else {
-    System.out.println("\nTest Product not found!");
-}
+    
 
 // Test product search
 ArrayList<Product> searchResults = productDAO.searchProducts("Laptop");
@@ -111,7 +99,7 @@ System.out.println("Found Products: " + searchResults.size());
    
 // Test products by category
 ArrayList<Product> categoryProducts =
-        productDAO.getProductsByCategory(1);
+        productDAO.getProductsByCategory(3);
 
 System.out.println("\nElectronics Products:");
 
