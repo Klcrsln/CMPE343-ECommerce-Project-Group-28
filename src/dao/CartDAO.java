@@ -78,17 +78,32 @@ public class CartDAO {
             return stmt.executeUpdate() > 0;
         }
     }
+public boolean updateQuantity(Connection conn, int userId, int productId, int newQuantity)
+        throws SQLException {
 
-    public boolean updateQuantity(Connection conn, int userId, int productId, int newQuantity) throws SQLException {
-        String sql = "UPDATE cart_items SET quantity = ? WHERE user_id = ? AND product_id = ?";
-        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setInt(1, newQuantity);
-            stmt.setInt(2, userId);
-            stmt.setInt(3, productId);
-            return stmt.executeUpdate() >= 0;
-        }
+    String sql = "UPDATE cart_items SET quantity = ? " +
+                 "WHERE user_id = ? AND product_id = ?";
+
+    try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+        stmt.setInt(1, newQuantity);
+        stmt.setInt(2, userId);
+        stmt.setInt(3, productId);
+
+        stmt.executeUpdate();
     }
 
+    String checkSql = "SELECT quantity FROM cart_items " +
+                      "WHERE user_id = ? AND product_id = ?";
+
+    try (PreparedStatement stmt = conn.prepareStatement(checkSql)) {
+        stmt.setInt(1, userId);
+        stmt.setInt(2, productId);
+
+        try (ResultSet rs = stmt.executeQuery()) {
+            return rs.next() && rs.getInt("quantity") == newQuantity;
+        }
+    }
+}
     public boolean removeItem(Connection conn, int userId, int productId) throws SQLException {
         String sql = "DELETE FROM cart_items WHERE user_id = ? AND product_id = ?";
         try (PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -98,11 +113,14 @@ public class CartDAO {
         }
     }
 
-    public boolean clearCart(Connection conn, int userId) throws SQLException {
-        String sql = "DELETE FROM cart_items WHERE user_id = ?";
-        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setInt(1, userId);
-            return stmt.executeUpdate() >= 0;
-        }
+    
+public boolean clearCart(Connection conn, int userId) throws SQLException {
+    String sql = "DELETE FROM cart_items WHERE user_id = ?";
+
+    try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+        stmt.setInt(1, userId);
+        return stmt.executeUpdate() > 0;
     }
+}
+
 }

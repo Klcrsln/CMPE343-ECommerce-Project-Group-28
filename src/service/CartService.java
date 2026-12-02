@@ -48,33 +48,48 @@ public class CartService {
         }
     }
 
-    public void updateItemQuantity(int userId, int productId, int newQuantity) throws Exception {
-        validateIds(userId, productId);
-        if (newQuantity < 0) {
-            throw new IllegalArgumentException("Quantity cannot be negative! Enter 0 to remove the item.");
+public void updateItemQuantity(int userId, int productId, int newQuantity) throws Exception {
+    validateIds(userId, productId);
+
+    if (newQuantity < 0) {
+        throw new IllegalArgumentException(
+            "Quantity cannot be negative! Enter 0 to remove the item."
+        );
+    }
+
+    try (Connection conn = DatabaseConnection.getConnection()) {
+        if (!cartDAO.itemExists(conn, userId, productId)) {
+            throw new IllegalArgumentException(
+                "Product ID " + productId + " is not in your cart."
+            );
         }
 
-        try (Connection conn = DatabaseConnection.getConnection()) {
-            if (!cartDAO.itemExists(conn, userId, productId)) {
-                throw new IllegalArgumentException("Product ID " + productId + " is not in your cart.");
-            }
+        if (newQuantity == 0) {
+            boolean removed = cartDAO.removeItem(conn, userId, productId);
 
-            if (newQuantity == 0) {
-                boolean removed = cartDAO.removeItem(conn, userId, productId);
-                if (!removed) {
-                    throw new SQLException("Failed to remove item from cart.");
-                }
-                return;
+            if (!removed) {
+                throw new SQLException("Failed to remove item from cart.");
             }
+            return;
+        }
 
-            int stock = getProductStock(conn, productId);
-            if (newQuantity > stock) {
-                throw new IllegalStateException("Insufficient stock! Maximum available: " + stock);
-            }
+        int stock = getProductStock(conn, productId);
 
-            cartDAO.updateQuantity(conn, userId, productId, newQuantity);
+        if (newQuantity > stock) {
+            throw new IllegalStateException(
+                "Insufficient stock! Maximum available: " + stock
+            );
+        }
+
+        boolean updated = cartDAO.updateQuantity(
+            conn, userId, productId, newQuantity
+        );
+
+        if (!updated) {
+            throw new SQLException("Failed to update cart item quantity.");
         }
     }
+}
 
     public void removeFromCart(int userId, int productId) throws SQLException {
         validateIds(userId, productId);
