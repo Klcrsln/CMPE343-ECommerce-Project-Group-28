@@ -13,41 +13,48 @@ public class CartMenu {
     public static void show(int userId) {
         while (true) {
             System.out.println("\n=== SHOPPING CART ===");
+            List<CartItem> items;
             try {
-                List<CartItem> items = cartService.getCartItems(userId);
-                if (items.isEmpty()) {
-                    System.out.println("Your cart is currently empty.");
-                    return;
-                }
+                items = cartService.getCartItems(userId);
+            } catch (Exception e) {
+                System.out.println("Database error while loading cart: " + e.getMessage());
+                return;
+            }
 
-                for (CartItem item : items) {
-                    System.out.printf("ID: %d | %s | Qty: %d | Unit Price: %.2f TL | VAT: %%%s%n",
-                            item.getProductId(),
-                            item.getProductName(),
-                            item.getQuantity(),
-                            item.getUnitPrice(),
-                            item.getVatRate().stripTrailingZeros().toPlainString());
-                }
+            if (items.isEmpty()) {
+                System.out.println("Your cart is currently empty.");
+                return;
+            }
 
-                BigDecimal subtotal = cartService.calculateSubtotal(items);
-                BigDecimal totalVat = cartService.calculateTotalVat(items);
-                BigDecimal shipping = cartService.calculateShippingFee(subtotal);
-                BigDecimal grandTotal = subtotal.add(totalVat).add(shipping);
+            for (CartItem item : items) {
+                System.out.printf("ID: %d | %s | Qty: %d | Unit Price: %.2f TL | VAT: %%%s%n",
+                        item.getProductId(),
+                        item.getProductName(),
+                        item.getQuantity(),
+                        item.getUnitPrice(),
+                        item.getVatRate().stripTrailingZeros().toPlainString());
+            }
 
-                System.out.println("-----------------------------------------");
-                System.out.printf("Subtotal : %.2f TL%n", subtotal);
-                System.out.printf("Total VAT: %.2f TL%n", totalVat);
-                System.out.printf("Shipping : %.2f TL%n", shipping);
-                System.out.printf("TOTAL    : %.2f TL%n", grandTotal);
-                System.out.println("-----------------------------------------");
+            BigDecimal subtotal = cartService.calculateSubtotal(items);
+            BigDecimal totalVat = cartService.calculateTotalVat(items);
+            BigDecimal shipping = cartService.calculateShippingFee(subtotal);
+            BigDecimal grandTotal = subtotal.add(totalVat).add(shipping);
 
-                System.out.println("1. Update Item Quantity");
-                System.out.println("2. Remove Item from Cart");
-                System.out.println("3. Proceed to Checkout (COD)");
-                System.out.println("0. Back to Main Menu");
+            System.out.println("-----------------------------------------");
+            System.out.printf("Subtotal : %.2f TL%n", subtotal);
+            System.out.printf("Total VAT: %.2f TL%n", totalVat);
+            System.out.printf("Shipping : %.2f TL%n", shipping);
+            System.out.printf("TOTAL    : %.2f TL%n", grandTotal);
+            System.out.println("-----------------------------------------");
 
-                int choice = InputHandler.readInt("Select an option: ");
+            System.out.println("1. Update Item Quantity");
+            System.out.println("2. Remove Item from Cart");
+            System.out.println("3. Proceed to Checkout (COD)");
+            System.out.println("0. Back to Main Menu");
 
+            int choice = InputHandler.readInt("Select an option: ");
+
+            try {
                 switch (choice) {
                     case 1:
                         int updateId = InputHandler.readPositiveInt("Enter Product ID to update: ");
@@ -70,7 +77,6 @@ public class CartMenu {
                 }
             } catch (Exception e) {
                 System.out.println("Error: " + e.getMessage());
-                return;
             }
         }
     }

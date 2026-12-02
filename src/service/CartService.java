@@ -15,7 +15,7 @@ import java.util.List;
 public class CartService {
     private final CartDAO cartDAO = new CartDAO();
     private static final BigDecimal FREE_SHIPPING_THRESHOLD = new BigDecimal("500.00");
-    private static final BigDecimal STANDARD_SHIPPING_FEE = new BigDecimal("29.99");
+    private static final BigDecimal STANDARD_SHIPPING_FEE = new BigDecimal("49.90");
 
     public void addToCart(int userId, int productId, int quantity) throws Exception {
         if (quantity <= 0) {
@@ -26,18 +26,29 @@ public class CartService {
             int stock = getProductStock(conn, productId);
             int currentInCart = getCurrentQuantityInCart(conn, userId, productId);
 
-            if (currentInCart + quantity > stock) {
+            long totalRequested = (long) currentInCart + (long) quantity;
+            if (totalRequested > Integer.MAX_VALUE || totalRequested > stock) {
                 throw new IllegalStateException("Insufficient stock! Available stock: " + stock);
             }
 
-            cartDAO.addOrUpdateItem(conn, userId, productId, quantity);
+            boolean affected = cartDAO.addOrUpdateItem(conn, userId, productId, quantity);
+            if (!affected) {
+                throw new SQLException("Failed to add item to cart.");
+            }
         }
     }
 
     public void updateItemQuantity(int userId, int productId, int newQuantity) throws Exception {
+        if (newQuantity < 0) {
+            throw new IllegalArgumentException("Quantity cannot be negative! Enter 0 to remove the item.");
+        }
+
         try (Connection conn = DatabaseConnection.getConnection()) {
-            if (newQuantity <= 0) {
-                cartDAO.removeItem(conn, userId, productId);
+            if (newQuantity == 0) {
+                boolean removed = cartDAO.removeItem(conn, userId, productId);
+                if (!removed) {
+                    throw new IllegalArgumentException("Item not found in your cart.");
+                }
                 return;
             }
 
@@ -46,13 +57,19 @@ public class CartService {
                 throw new IllegalStateException("Insufficient stock! Maximum allowed: " + stock);
             }
 
-            cartDAO.updateQuantity(conn, userId, productId, newQuantity);
+            boolean updated = cartDAO.updateQuantity(conn, userId, productId, newQuantity);
+            if (!updated) {
+                throw new IllegalArgumentException("Item not found in your cart or could not be updated.");
+            }
         }
     }
 
     public void removeFromCart(int userId, int productId) throws SQLException {
         try (Connection conn = DatabaseConnection.getConnection()) {
-            cartDAO.removeItem(conn, userId, productId);
+            boolean removed = cartDAO.removeItem(conn, userId, productId);
+            if (!removed) {
+                throw new IllegalArgumentException("Item not found in your cart.");
+            }
         }
     }
 
