@@ -72,6 +72,83 @@ public class UserDAO {
     }
 
     /**
+     * Checks if a username already exists.
+     *
+     * @param username username to check
+     * @return true if the username exists
+     * @throws SQLException if a database error occurs
+     */
+    public boolean usernameExists(String username) throws SQLException {
+
+        String sql = "SELECT 1 FROM users WHERE username = ?";
+
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setString(1, username);
+
+            try (ResultSet rs = statement.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+        /**
+     * Checks if an email address already exists.
+     *
+     * @param email email address to check
+     * @return true if the email exists
+     * @throws SQLException if a database error occurs
+     */
+        public boolean emailExists(String email) throws SQLException {
+
+            String sql = "SELECT 1 FROM users WHERE email = ?";
+    
+            try (Connection connection = DatabaseConnection.getConnection();
+                 PreparedStatement statement = connection.prepareStatement(sql)) {
+    
+                statement.setString(1, email);
+    
+                try (ResultSet rs = statement.executeQuery()) {
+                    return rs.next();
+                }
+            }
+        }
+
+    /**
+     * Registers a new customer in the database.
+     *
+     * @param username user's username
+     * @param passwordHash hashed password
+     * @param name user's first name
+     * @param surname user's surname
+     * @param email user's email address
+     * @return true if the user was registered
+     * @throws SQLException if a database error occurs
+     */
+    public boolean registerUser(String username, String passwordHash,
+                                String name, String surname,
+                                String email) throws SQLException {
+
+        String sql = "INSERT INTO users "
+                + "(username, password_hash, name, surname, email, "
+                + "role, seller_status) "
+                + "VALUES (?, ?, ?, ?, ?, 'CUSTOMER', 'NONE')";
+
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setString(1, username);
+            statement.setString(2, passwordHash);
+            statement.setString(3, name);
+            statement.setString(4, surname);
+            statement.setString(5, email);
+
+            return statement.executeUpdate() == 1;
+        }
+    }
+
+    /**
      * Converts a database record into a user object.
      *
      * @param rs result set containing user information
