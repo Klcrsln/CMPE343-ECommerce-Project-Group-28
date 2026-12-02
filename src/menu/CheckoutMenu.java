@@ -41,12 +41,11 @@ public class CheckoutMenu {
                 System.out.println("\nYour Available Coupons:");
                 for (UserCoupon uc : availableCoupons) {
                     Coupon c = uc.getCouponDetails();
-                    System.out.printf("Coupon ID: %d | Code: %s | Discount: %s %s | Min Subtotal: %.2f TL%n",
+                    System.out.printf("Coupon ID: %d | Code: %s | Discount: %s %s%n",
                             uc.getUserCouponId(),
                             c.getCode(),
                             c.getDiscountValue().stripTrailingZeros().toPlainString(),
-                            "PERCENT".equalsIgnoreCase(c.getDiscountType()) ? "%" : "TL",
-                            c.getMinOrderAmount() != null ? c.getMinOrderAmount() : BigDecimal.ZERO);
+                            "PERCENT".equalsIgnoreCase(c.getDiscountType()) ? "%" : "TL");
                 }
 
                 if (InputHandler.readYesNo("Do you want to apply a coupon? (yes/no): ")) {

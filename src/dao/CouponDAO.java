@@ -11,13 +11,11 @@ public class CouponDAO {
 
     public List<UserCoupon> getAvailableUserCoupons(Connection conn, int userId) throws SQLException {
         List<UserCoupon> list = new ArrayList<>();
-        String sql = "SELECT uc.user_coupon_id, uc.user_id, uc.coupon_id, uc.source_order_id, uc.is_used, uc.assigned_at, " +
-                     "c.code, c.discount_type, c.discount_value, c.min_order_amount, c.valid_from, c.valid_until, c.is_active " +
+        String sql = "SELECT uc.user_coupon_id, uc.user_id, uc.coupon_id, uc.source_order_id, uc.is_used, uc.won_at, " +
+                     "c.coupon_code, c.discount_type, c.discount_value " +
                      "FROM user_coupons uc " +
                      "JOIN coupons c ON uc.coupon_id = c.coupon_id " +
-                     "WHERE uc.user_id = ? AND uc.is_used = FALSE AND c.is_active = TRUE " +
-                     "AND (c.valid_from IS NULL OR c.valid_from <= NOW()) " +
-                     "AND (c.valid_until IS NULL OR c.valid_until >= NOW())";
+                     "WHERE uc.user_id = ? AND uc.is_used = FALSE";
 
         try (PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, userId);
@@ -31,13 +29,11 @@ public class CouponDAO {
     }
 
     public UserCoupon getAndLockUserCoupon(Connection conn, int userId, int userCouponId) throws SQLException {
-        String sql = "SELECT uc.user_coupon_id, uc.user_id, uc.coupon_id, uc.source_order_id, uc.is_used, uc.assigned_at, " +
-                     "c.code, c.discount_type, c.discount_value, c.min_order_amount, c.valid_from, c.valid_until, c.is_active " +
+        String sql = "SELECT uc.user_coupon_id, uc.user_id, uc.coupon_id, uc.source_order_id, uc.is_used, uc.won_at, " +
+                     "c.coupon_code, c.discount_type, c.discount_value " +
                      "FROM user_coupons uc " +
                      "JOIN coupons c ON uc.coupon_id = c.coupon_id " +
-                     "WHERE uc.user_coupon_id = ? AND uc.user_id = ? AND uc.is_used = FALSE AND c.is_active = TRUE " +
-                     "AND (c.valid_from IS NULL OR c.valid_from <= NOW()) " +
-                     "AND (c.valid_until IS NULL OR c.valid_until >= NOW()) " +
+                     "WHERE uc.user_coupon_id = ? AND uc.user_id = ? AND uc.is_used = FALSE " +
                      "FOR UPDATE";
 
         try (PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -62,37 +58,30 @@ public class CouponDAO {
         }
     }
 
-    public List<Coupon> getAllActiveCoupons(Connection conn) throws SQLException {
+    public List<Coupon> getAllCoupons(Connection conn) throws SQLException {
         List<Coupon> coupons = new ArrayList<>();
-        String sql = "SELECT coupon_id, code, discount_type, discount_value, min_order_amount " +
-                     "FROM coupons WHERE is_active = TRUE " +
-                     "AND (valid_from IS NULL OR valid_from <= NOW()) " +
-                     "AND (valid_until IS NULL OR valid_until >= NOW())";
+        String sql = "SELECT coupon_id, coupon_code, discount_type, discount_value FROM coupons";
         try (PreparedStatement stmt = conn.prepareStatement(sql);
              ResultSet rs = stmt.executeQuery()) {
             while (rs.next()) {
                 Coupon c = new Coupon();
                 c.setCouponId(rs.getInt("coupon_id"));
-                c.setCode(rs.getString("code"));
+                c.setCode(rs.getString("coupon_code"));
                 c.setDiscountType(rs.getString("discount_type"));
                 c.setDiscountValue(rs.getBigDecimal("discount_value"));
-                c.setMinOrderAmount(rs.getBigDecimal("min_order_amount"));
                 coupons.add(c);
             }
         }
         return coupons;
     }
 
-    // Aynı sipariş için ikinci kez kupon atanmasını veritabanı sorgusu seviyesinde engeller
     public boolean assignCouponToUserOncePerOrder(Connection conn, int userId, int couponId, int sourceOrderId) throws SQLException {
         String sql = "INSERT INTO user_coupons (user_id, coupon_id, source_order_id, is_used) " +
-                     "SELECT ?, ?, ?, FALSE FROM DUAL " +
-                     "WHERE NOT EXISTS (SELECT 1 FROM user_coupons WHERE source_order_id = ?)";
+                     "VALUES (?, ?, ?, FALSE)";
         try (PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, userId);
             stmt.setInt(2, couponId);
             stmt.setInt(3, sourceOrderId);
-            stmt.setInt(4, sourceOrderId);
             return stmt.executeUpdate() == 1;
         }
     }
@@ -100,15 +89,10 @@ public class CouponDAO {
     private UserCoupon mapUserCoupon(ResultSet rs) throws SQLException {
         Coupon coupon = new Coupon();
         coupon.setCouponId(rs.getInt("coupon_id"));
-        coupon.setCode(rs.getString("code"));
+        coupon.setCode(rs.getString("coupon_code"));
         coupon.setDiscountType(rs.getString("discount_type"));
         coupon.setDiscountValue(rs.getBigDecimal("discount_value"));
-        coupon.setMinOrderAmount(rs.getBigDecimal("min_order_amount"));
-        Timestamp vf = rs.getTimestamp("valid_from");
-        if (vf != null) coupon.setValidFrom(vf.toLocalDateTime());
-        Timestamp vu = rs.getTimestamp("valid_until");
-        if (vu != null) coupon.setValidUntil(vu.toLocalDateTime());
-        coupon.setActive(rs.getBoolean("is_active"));
+        coupon.setActive(true);
 
         UserCoupon uc = new UserCoupon();
         uc.setUserCouponId(rs.getInt("user_coupon_id"));
@@ -117,8 +101,8 @@ public class CouponDAO {
         int srcOrder = rs.getInt("source_order_id");
         if (!rs.wasNull()) uc.setSourceOrderId(srcOrder);
         uc.setUsed(rs.getBoolean("is_used"));
-        Timestamp assigned = rs.getTimestamp("assigned_at");
-        if (assigned != null) uc.setAssignedAt(assigned.toLocalDateTime());
+        Timestamp wonAt = rs.getTimestamp("won_at");
+        if (wonAt != null) uc.setAssignedAt(wonAt.toLocalDateTime());
         uc.setCouponDetails(coupon);
         return uc;
     }
