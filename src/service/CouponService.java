@@ -52,6 +52,13 @@ public class CouponService {
         try (Connection conn = DatabaseConnection.getConnection()) {
             conn.setAutoCommit(false);
             try {
+                List<Coupon> activeCoupons = couponDAO.getAllActiveCoupons(conn);
+                if (activeCoupons.isEmpty()) {
+                    throw new IllegalStateException(
+                            "No active coupons are configured. The wheel spin was not consumed."
+                    );
+                }
+
                 String atomicWheelSql = "UPDATE orders SET wheel_spun = TRUE WHERE order_id = ? AND user_id = ? AND wheel_spun = FALSE";
                 try (PreparedStatement stmt = conn.prepareStatement(atomicWheelSql)) {
                     stmt.setInt(1, orderId);
@@ -61,24 +68,16 @@ public class CouponService {
                     }
                 }
 
-                List<Coupon> activeCoupons = couponDAO.getAllActiveCoupons(conn);
-                if (activeCoupons.isEmpty()) {
-                    conn.commit();
-                    return null;
-                }
-
-                if (random.nextInt(100) < 75) {
-                    Coupon won = activeCoupons.get(random.nextInt(activeCoupons.size()));
-                    boolean assigned = couponDAO.assignCouponToUserOncePerOrder(conn, userId, won.getCouponId(), orderId);
-                    if (!assigned) {
-                        throw new IllegalStateException("Coupon already awarded for this order.");
-                    }
-                    conn.commit();
-                    return won;
+                Coupon won = activeCoupons.get(random.nextInt(activeCoupons.size()));
+                boolean assigned = couponDAO.assignCouponToUserOncePerOrder(
+                        conn, userId, won.getCouponId(), orderId
+                );
+                if (!assigned) {
+                    throw new IllegalStateException("Coupon already awarded for this order.");
                 }
 
                 conn.commit();
-                return null;
+                return won;
             } catch (Exception e) {
                 conn.rollback();
                 throw e;
