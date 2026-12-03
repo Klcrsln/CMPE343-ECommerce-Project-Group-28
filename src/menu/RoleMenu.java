@@ -46,6 +46,7 @@ public final class RoleMenu {
     private static void showRoleMenu(User user, String title) {
         boolean customerMenu = user.getRole() == Role.CUSTOMER;
         boolean adminMenu = user.getRole() == Role.ADMIN;
+        AccountSettingsMenu accountSettingsMenu = new AccountSettingsMenu();
         boolean loggedIn = true;
         while (loggedIn) {
             System.out.println("\n========== " + title + " ==========");
@@ -80,7 +81,7 @@ public final class RoleMenu {
                     if (adminMenu) {
                         System.out.println("Invalid choice. Select an option shown above.");
                     } else {
-                        user = AccountSettingsMenu.show(user);
+                        user = accountSettingsMenu.show(user);
                     }
                     break;
                 case 0:
