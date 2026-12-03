@@ -26,9 +26,17 @@ public class CheckoutService {
     private final CartService cartService = new CartService();
     private final CouponService couponService = new CouponService();
 
-    public Order processCheckout(int userId, Integer userCouponId, String deliveryAddress) throws Exception {
+    public Order processCheckout(
+            int userId,
+            Integer userCouponId,
+            String deliveryAddress,
+            BigDecimal expectedGrandTotal
+    ) throws Exception {
         if (deliveryAddress == null || deliveryAddress.trim().isEmpty()) {
             throw new IllegalArgumentException("Delivery address cannot be empty.");
+        }
+        if (expectedGrandTotal == null || expectedGrandTotal.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Expected order total is invalid.");
         }
 
         try (Connection conn = DatabaseConnection.getConnection()) {
@@ -94,6 +102,13 @@ public class CheckoutService {
                 }
                 BigDecimal grandTotal = discountedItemsTotal.add(shippingFee).setScale(2, RoundingMode.HALF_UP);
 
+                if (expectedGrandTotal.compareTo(grandTotal) != 0) {
+                    throw new IllegalStateException(
+                            "The cart total changed after the summary was shown. " +
+                            "Review the updated total and confirm the order again."
+                    );
+                }
+
                 Order order = new Order();
                 order.setUserId(userId);
                 order.setUserCouponId(userCouponId);
@@ -103,7 +118,7 @@ public class CheckoutService {
                 order.setDiscountAmount(discountAmount);
                 order.setTotalAmount(grandTotal);
                 order.setPaymentMethod("COD");
-                order.setStatus("PENDING");
+                order.setStatus("DELIVERED");
                 order.setDeliveryAddress(deliveryAddress.trim());
 
                 int generatedOrderId = orderDAO.insertOrder(conn, order);

@@ -28,16 +28,40 @@ CREATE TABLE categories (
     category_name VARCHAR(100) NOT NULL UNIQUE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+
 CREATE TABLE coupons (
     coupon_id INT AUTO_INCREMENT PRIMARY KEY,
     coupon_code VARCHAR(40) NOT NULL UNIQUE,
     discount_type ENUM('PERCENT', 'FIXED') NOT NULL,
     discount_value DECIMAL(10,2) NOT NULL,
+
+    min_order_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    valid_from DATETIME NULL,
+    valid_until DATETIME NULL,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
     CONSTRAINT chk_coupons_discount_value
-        CHECK (discount_value > 0 AND
-              (discount_type <> 'PERCENT' OR discount_value <= 100))
+        CHECK (
+            discount_value > 0
+            AND (
+                discount_type <> 'PERCENT'
+                OR discount_value <= 100
+            )
+        ),
+
+    CONSTRAINT chk_coupons_min_order
+        CHECK (min_order_amount >= 0),
+
+    CONSTRAINT chk_coupons_validity
+        CHECK (
+            valid_from IS NULL
+            OR valid_until IS NULL
+            OR valid_until >= valid_from
+        )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 
 CREATE TABLE products (
     product_id INT AUTO_INCREMENT PRIMARY KEY,
@@ -102,6 +126,9 @@ CREATE TABLE orders (
     shipping_fee DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     coupon_discount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     grand_total DECIMAL(10,2) NOT NULL,
+    delivery_address VARCHAR(500) NOT NULL,
+    payment_method VARCHAR(30) NOT NULL DEFAULT 'COD',
+    status VARCHAR(30) NOT NULL DEFAULT 'DELIVERED',
     wheel_spun BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT chk_orders_amounts CHECK (
@@ -125,6 +152,7 @@ CREATE TABLE order_items (
     quantity INT NOT NULL,
     unit_price DECIMAL(10,2) NOT NULL,
     vat_rate DECIMAL(5,2) NOT NULL,
+    line_total DECIMAL(10,2) NOT NULL,
     CONSTRAINT chk_order_items_quantity CHECK (quantity > 0),
     CONSTRAINT chk_order_items_price CHECK (unit_price > 0),
     CONSTRAINT chk_order_items_vat CHECK (vat_rate >= 0 AND vat_rate <= 100),

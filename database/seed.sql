@@ -14,9 +14,9 @@ INSERT INTO categories (category_id, category_name) VALUES
 INSERT INTO users
 (user_id, username, password_hash, name, surname, email, role, seller_status)
 VALUES
-(1, 'cust', '$2a$12$f1sjzRy239l/iVRhXQuJpOweBgqU0oy08T8aJu2LgOxxpnqRFrwC.', 'Ada', 'Customer', 'cust@example.com', 'CUSTOMER', 'NONE'),
-(2, 'sell', '$2a$12$L3pWlS/gNXTZGNxIMeJXkO2BIQmAF5aKdP525e7.9iSMg.1dKi6bC', 'Deniz', 'Seller', 'sell@example.com', 'SELLER', 'APPROVED'),
-(3, 'admin', '$2a$12$KtNWSV0blH0S1DcEugOEf.3MMBC.KAfSPEeaPMgZyKfyoEFCk65Wm', 'Ece', 'Admin', 'admin@example.com', 'ADMIN', 'NONE');
+(1, 'cust', '$2a$12$CfIppPSunQDLE7jpxZEcOeiN34QG7XkpC9UJlnFwVs1iKKsIw7/0u', 'Ada', 'Customer', 'cust@example.com', 'CUSTOMER', 'NONE'),
+(2, 'sell', '$2a$12$/qURgDuWHJmUpc.G2VT2MOkOp5YqW2Eu1G1ucrf33379PBzbKo34m', 'Deniz', 'Seller', 'sell@example.com', 'SELLER', 'APPROVED'),
+(3, 'admin', '$2a$12$QCzdosPSsmCrMbrLJgHDNOyjD6OtPlsAqNyDAYKP89SDc2jWHlz3e', 'Ece', 'Admin', 'admin@example.com', 'ADMIN', 'NONE');
 
 INSERT INTO products
 (product_id, seller_id, category_id, name, price, product_condition,
@@ -83,16 +83,23 @@ INSERT INTO coupons (coupon_id, coupon_code, discount_type, discount_value) VALU
 -- Sample completed purchases. Coupon is attached after its user_coupons row exists.
 INSERT INTO orders
 (order_id, user_id, user_coupon_id, subtotal, vat_total, shipping_fee,
- coupon_discount, grand_total, wheel_spun, created_at)
+ coupon_discount, grand_total, delivery_address, payment_method, status,
+ wheel_spun, created_at)
 VALUES
-(1, 1, NULL, 2499.90, 499.98, 0.00, 0.00, 2999.88, TRUE, '2026-11-28 14:30:00'),
-(2, 1, NULL, 399.00, 79.80, 49.90, 25.00, 503.70, FALSE, '2026-11-29 16:45:00');
+(1, 1, NULL, 2499.90, 499.98, 0.00, 0.00, 2999.88,
+ 'Example Street 10, Istanbul, Türkiye', 'COD', 'DELIVERED',
+ TRUE, '2026-11-28 14:30:00'),
+
+(2, 1, NULL, 399.00, 79.80, 49.90, 25.00, 503.70,
+ 'Example Avenue 25, Istanbul, Türkiye', 'COD', 'DELIVERED',
+ FALSE, '2026-11-29 16:45:00');
 
 INSERT INTO order_items
-(order_item_id, order_id, product_id, product_name, quantity, unit_price, vat_rate)
+(order_item_id, order_id, product_id, product_name, quantity,
+ unit_price, vat_rate, line_total)
 VALUES
-(1, 1, 1, 'Office Desk', 1, 2499.90, 20.00),
-(2, 2, 31, 'Wireless Mouse', 1, 399.00, 20.00);
+(1, 1, 1, 'Office Desk', 1, 2499.90, 20.00, 2999.88),
+(2, 2, 31, 'Wireless Mouse', 1, 399.00, 20.00, 478.80);
 
 -- The first completed order generated a coupon; the second order used it.
 INSERT INTO user_coupons

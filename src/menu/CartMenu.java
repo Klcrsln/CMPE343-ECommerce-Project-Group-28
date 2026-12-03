@@ -27,9 +27,11 @@ public class CartMenu {
             }
 
             for (CartItem item : items) {
-                System.out.printf("ID: %d | %s | Qty: %d | Unit Price: %.2f TL | VAT: %%%s%n",
+                String availability = item.isActive() ? "" : " [INACTIVE - REMOVE BEFORE CHECKOUT]";
+                System.out.printf("ID: %d | %s%s | Qty: %d | Unit Price: %.2f TL | VAT: %%%s%n",
                         item.getProductId(),
                         item.getProductName(),
+                        availability,
                         item.getQuantity(),
                         item.getUnitPrice(),
                         item.getVatRate().stripTrailingZeros().toPlainString());
