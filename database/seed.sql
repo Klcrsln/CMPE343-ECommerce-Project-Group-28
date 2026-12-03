@@ -14,9 +14,9 @@ INSERT INTO categories (category_id, category_name) VALUES
 INSERT INTO users
 (user_id, username, password_hash, name, surname, email, role, seller_status)
 VALUES
-(1, 'cust', '$2a$12$f1sjzRy239l/iVRhXQuJpOweBgqU0oy08T8aJu2LgOxxpnqRFrwC.', 'Ada', 'Customer', 'cust@example.com', 'CUSTOMER', 'NONE'),
-(2, 'sell', '$2a$12$L3pWlS/gNXTZGNxIMeJXkO2BIQmAF5aKdP525e7.9iSMg.1dKi6bC', 'Deniz', 'Seller', 'sell@example.com', 'SELLER', 'APPROVED'),
-(3, 'admin', '$2a$12$KtNWSV0blH0S1DcEugOEf.3MMBC.KAfSPEeaPMgZyKfyoEFCk65Wm', 'Ece', 'Admin', 'admin@example.com', 'ADMIN', 'NONE');
+(1, 'cust', '$2a$12$CfIppPSunQDLE7jpxZEcOeiN34QG7XkpC9UJlnFwVs1iKKsIw7/0u', 'Ada', 'Customer', 'cust@example.com', 'CUSTOMER', 'NONE'),
+(2, 'sell', '$2a$12$/qURgDuWHJmUpc.G2VT2MOkOp5YqW2Eu1G1ucrf33379PBzbKo34m', 'Deniz', 'Seller', 'sell@example.com', 'SELLER', 'APPROVED'),
+(3, 'admin', '$2a$12$QCzdosPSsmCrMbrLJgHDNOyjD6OtPlsAqNyDAYKP89SDc2jWHlz3e', 'Ece', 'Admin', 'admin@example.com', 'ADMIN', 'NONE');
 
 INSERT INTO products
 (product_id, seller_id, category_id, name, price, product_condition,

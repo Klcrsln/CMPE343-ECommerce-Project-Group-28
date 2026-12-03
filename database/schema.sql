@@ -128,7 +128,7 @@ CREATE TABLE orders (
     grand_total DECIMAL(10,2) NOT NULL,
     delivery_address VARCHAR(500) NOT NULL,
     payment_method VARCHAR(30) NOT NULL DEFAULT 'COD',
-    status VARCHAR(30) NOT NULL DEFAULT 'PENDING',
+    status VARCHAR(30) NOT NULL DEFAULT 'DELIVERED',
     wheel_spun BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT chk_orders_amounts CHECK (
