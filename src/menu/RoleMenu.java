@@ -45,6 +45,7 @@ public final class RoleMenu {
 
     private static void showRoleMenu(User user, String title) {
         boolean customerMenu = user.getRole() == Role.CUSTOMER;
+        boolean adminMenu = user.getRole() == Role.ADMIN;
         boolean loggedIn = true;
         while (loggedIn) {
             System.out.println("\n========== " + title + " ==========");
@@ -53,6 +54,8 @@ public final class RoleMenu {
             System.out.println("1. Shopping Cart / Checkout");
             if (customerMenu) {
                 System.out.println("2. Seller Application");
+            } else if (adminMenu) {
+                System.out.println("2. Review Seller Applications");
             }
             System.out.println("0. Log out");
 
@@ -64,6 +67,8 @@ public final class RoleMenu {
                 case 2:
                     if (customerMenu) {
                         showSellerApplication(user);
+                    } else if (adminMenu) {
+                        SellerReviewMenu.show(user, sellerApplicationService);
                     } else {
                         System.out.println("Invalid choice. Please select 0 or 1.");
                     }
@@ -73,7 +78,7 @@ public final class RoleMenu {
                     System.out.println("You have been logged out.");
                     break;
                 default:
-                    System.out.println(customerMenu
+                    System.out.println(customerMenu || adminMenu
                             ? "Invalid choice. Please select 0, 1, or 2."
                             : "Invalid choice. Please select 0 or 1.");
             }
