@@ -11,6 +11,7 @@ public class CartItem {
     private BigDecimal unitPrice;
     private BigDecimal vatRate;
     private int availableStock;
+    private boolean active = true;
 
     public CartItem() {}
 
@@ -40,4 +41,7 @@ public class CartItem {
 
     public int getAvailableStock() { return availableStock; }
     public void setAvailableStock(int availableStock) { this.availableStock = availableStock; }
+
+    public boolean isActive() { return active; }
+    public void setActive(boolean active) { this.active = active; }
 }

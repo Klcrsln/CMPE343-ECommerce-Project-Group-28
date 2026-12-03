@@ -28,6 +28,11 @@ public class CheckoutMenu {
                 return;
             }
 
+            if (items.stream().anyMatch(item -> !item.isActive())) {
+                System.out.println("Your cart contains inactive products. Remove them from the cart before checkout.");
+                return;
+            }
+
             BigDecimal subtotal = cartService.calculateSubtotal(items);
             BigDecimal totalVat = cartService.calculateTotalVat(items);
             BigDecimal subtotalPlusVat = subtotal.add(totalVat);
@@ -97,25 +102,23 @@ public class CheckoutMenu {
                 return;
             }
 
-            Order completedOrder = checkoutService.processCheckout(userId, selectedUserCouponId, address.trim());
+            Order completedOrder = checkoutService.processCheckout(
+                    userId,
+                    selectedUserCouponId,
+                    address.trim(),
+                    estimatedGrandTotal
+            );
             printCodReceipt(completedOrder);
 
-            boolean wheelAlreadyUsed = false;
-            if (!wheelAlreadyUsed && InputHandler.readYesNo("\nYou earned 1 free Coupon Wheel spin! Spin now? (yes/no): ")) {
-                wheelAlreadyUsed = true;
-                try {
-                    Coupon won = couponService.spinCouponWheel(userId, completedOrder.getOrderId());
-                    if (won != null) {
-                        System.out.printf("CONGRATULATIONS! You won coupon '%s' (%s %s)!%n",
-                                won.getCode(),
-                                won.getDiscountValue().stripTrailingZeros().toPlainString(),
-                                "PERCENT".equalsIgnoreCase(won.getDiscountType()) ? "%" : "TL");
-                    } else {
-                        System.out.println("Better luck next time! No coupon won this time.");
-                    }
-                } catch (Exception e) {
-                    System.out.println("Wheel spin error: " + e.getMessage());
-                }
+            System.out.println("\nYou earned one guaranteed Coupon Wheel prize. Spinning now...");
+            try {
+                Coupon won = couponService.spinCouponWheel(userId, completedOrder.getOrderId());
+                System.out.printf("CONGRATULATIONS! You won coupon '%s' (%s %s)!%n",
+                        won.getCode(),
+                        won.getDiscountValue().stripTrailingZeros().toPlainString(),
+                        "PERCENT".equalsIgnoreCase(won.getDiscountType()) ? "%" : "TL");
+            } catch (Exception e) {
+                System.out.println("Wheel spin error: " + e.getMessage());
             }
 
         } catch (Exception e) {

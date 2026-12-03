@@ -10,10 +10,10 @@ public class CartDAO {
     public List<CartItem> getCartItemsByUserId(Connection conn, int userId) throws SQLException {
         List<CartItem> items = new ArrayList<>();
         String sql = "SELECT c.user_id, c.product_id, c.quantity, " +
-                     "p.name, p.price, p.vat_rate, p.stock " +
+                     "p.name, p.price, p.vat_rate, p.stock, p.is_active " +
                      "FROM cart_items c " +
                      "JOIN products p ON c.product_id = p.product_id " +
-                     "WHERE c.user_id = ? AND p.is_active = TRUE " +
+                     "WHERE c.user_id = ? " +
                      "ORDER BY c.product_id ASC";
 
         try (PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -29,6 +29,7 @@ public class CartDAO {
                     item.setUnitPrice(rs.getBigDecimal("price"));
                     item.setVatRate(rs.getBigDecimal("vat_rate"));
                     item.setAvailableStock(rs.getInt("stock"));
+                    item.setActive(rs.getBoolean("is_active"));
                     items.add(item);
                 }
             }
