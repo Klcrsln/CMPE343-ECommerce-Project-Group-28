@@ -1,6 +1,7 @@
 package service;
 
 import dao.UserDAO;
+import model.ProfileChange;
 import model.Role;
 import model.User;
 import util.ProfileValidator;
@@ -40,12 +41,12 @@ public class AccountSettingsService {
      * @param name new first name, or blank to keep the current value
      * @param surname new surname, or blank to keep the current value
      * @param email new email address, or blank to keep the current value
-     * @return true if the profile was changed
+     * @return the saved change, or null if all values were already current
      * @throws IllegalArgumentException if the role or any new field is invalid
      * @throws IllegalStateException if the displayed profile is out of date
      * @throws SQLException if the profile cannot be saved
      */
-    public boolean updateProfile(User current, String name, String surname, String email) throws SQLException {
+    public ProfileChange updateProfile(User current, String name, String surname, String email) throws SQLException {
         requireEditableRole(current);
         String newName = updatedValue(name, current.getName());
         String newSurname = updatedValue(surname, current.getSurname());
@@ -55,7 +56,7 @@ public class AccountSettingsService {
         boolean surnameChanged = !newSurname.equals(current.getSurname());
         boolean emailChanged = !newEmail.equals(current.getEmail());
         if (!nameChanged && !surnameChanged && !emailChanged) {
-            return false;
+            return null;
         }
         if (nameChanged) {
             ProfileValidator.validateName(newName);
@@ -67,18 +68,43 @@ public class AccountSettingsService {
             ProfileValidator.validateEmail(newEmail);
         }
 
+        ProfileChange change = new ProfileChange(current, newName, newSurname, newEmail);
+        saveProfile(current, newName, newSurname, newEmail);
+        return change;
+    }
+
+    /**
+     * Restores the previous profile after the user confirms the undo.
+     *
+     * @param current current customer or seller account
+     * @param change the edit selected for undo in this session
+     * @throws IllegalArgumentException if the role cannot edit a profile or the old email is already in use
+     * @throws IllegalStateException if the account no longer matches the saved profile
+     * @throws SQLException if the previous profile cannot be restored
+     */
+    public void undoProfile(User current, ProfileChange change) throws SQLException {
+        requireEditableRole(current);
+        if (!change.matches(current)) {
+            throw new IllegalStateException("The profile no longer matches the saved change.");
+        }
+        saveProfile(current, change.getPreviousName(), change.getPreviousSurname(), change.getPreviousEmail());
+    }
+
+    /**
+     * Saves profile fields and updates the session account only after the database accepts the change.
+     */
+    private void saveProfile(User current, String name, String surname, String email) throws SQLException {
         try {
-            if (!userDAO.updateProfile(current, newName, newSurname, newEmail)) {
+            if (!userDAO.updateProfile(current, name, surname, email)) {
                 throw new IllegalStateException("Your profile or role has changed. Reopen Account Settings.");
             }
         } catch (SQLIntegrityConstraintViolationException e) {
             throw new IllegalArgumentException("That email address is already in use.", e);
         }
 
-        current.setName(newName);
-        current.setSurname(newSurname);
-        current.setEmail(newEmail);
-        return true;
+        current.setName(name);
+        current.setSurname(surname);
+        current.setEmail(email);
     }
 
     /**
