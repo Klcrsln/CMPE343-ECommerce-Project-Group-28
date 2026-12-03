@@ -149,6 +149,27 @@ public class UserDAO {
     }
 
     /**
+     * Submits a seller application when the customer is still eligible to apply.
+     *
+     * @param userId ID of the customer applying
+     * @param expectedStatus application status shown to the customer before confirmation
+     * @return true if the application was submitted
+     * @throws SQLException if a database error occurs
+     */
+    public boolean submitSellerApplication(int userId, SellerStatus expectedStatus) throws SQLException {
+        String sql = "UPDATE users SET seller_status = 'PENDING' "
+                + "WHERE user_id = ? AND role = 'CUSTOMER' "
+                + "AND seller_status = ? AND seller_status IN ('NONE', 'REJECTED')";
+
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, userId);
+            statement.setString(2, expectedStatus.name());
+            return statement.executeUpdate() == 1;
+        }
+    }
+
+    /**
      * Converts a database record into a user object.
      *
      * @param rs result set containing user information
