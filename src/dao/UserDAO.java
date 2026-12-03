@@ -170,6 +170,37 @@ public class UserDAO {
     }
 
     /**
+     * Updates the profile only if the role and profile fields still match the displayed account.
+     *
+     * @param current the account displayed before editing
+     * @param name updated first name
+     * @param surname updated surname
+     * @param email updated email address
+     * @return true if the profile was updated
+     * @throws SQLException if the profile cannot be saved
+     */
+    public boolean updateProfile(User current, String name, String surname, String email) throws SQLException {
+        String sql = "UPDATE users SET name = ?, surname = ?, email = ? "
+                + "WHERE user_id = ? AND role = ? AND role IN ('CUSTOMER', 'SELLER') "
+                + "AND CAST(name AS BINARY) = CAST(? AS BINARY) "
+                + "AND CAST(surname AS BINARY) = CAST(? AS BINARY) "
+                + "AND CAST(email AS BINARY) = CAST(? AS BINARY)";
+
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, name);
+            statement.setString(2, surname);
+            statement.setString(3, email);
+            statement.setInt(4, current.getUserId());
+            statement.setString(5, current.getRole().name());
+            statement.setString(6, current.getName());
+            statement.setString(7, current.getSurname());
+            statement.setString(8, current.getEmail());
+            return statement.executeUpdate() == 1;
+        }
+    }
+
+    /**
      * Converts a database record into a user object.
      *
      * @param rs result set containing user information

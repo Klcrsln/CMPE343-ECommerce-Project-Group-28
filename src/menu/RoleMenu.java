@@ -57,6 +57,9 @@ public final class RoleMenu {
             } else if (adminMenu) {
                 System.out.println("2. Review Seller Applications");
             }
+            if (!adminMenu) {
+                System.out.println("3. Account Settings");
+            }
             System.out.println("0. Log out");
 
             int choice = InputHandler.readInt("Choose an option: ");
@@ -70,7 +73,14 @@ public final class RoleMenu {
                     } else if (adminMenu) {
                         SellerReviewMenu.show(user, sellerApplicationService);
                     } else {
-                        System.out.println("Invalid choice. Please select 0 or 1.");
+                        System.out.println("Invalid choice. Select an option shown above.");
+                    }
+                    break;
+                case 3:
+                    if (adminMenu) {
+                        System.out.println("Invalid choice. Select an option shown above.");
+                    } else {
+                        user = AccountSettingsMenu.show(user);
                     }
                     break;
                 case 0:
@@ -78,9 +88,7 @@ public final class RoleMenu {
                     System.out.println("You have been logged out.");
                     break;
                 default:
-                    System.out.println(customerMenu || adminMenu
-                            ? "Invalid choice. Please select 0, 1, or 2."
-                            : "Invalid choice. Please select 0 or 1.");
+                    System.out.println("Invalid choice. Select an option shown above.");
             }
         }
     }

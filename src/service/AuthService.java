@@ -3,6 +3,7 @@ package service;
 import dao.UserDAO;
 import model.User;
 import util.PasswordUtil;
+import util.ProfileValidator;
 
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
@@ -15,9 +16,6 @@ import java.util.regex.Pattern;
 public class AuthService {
 
     private static final Pattern USERNAME_PATTERN = Pattern.compile("[A-Za-z0-9_.-]{3,50}");
-    private static final Pattern EMAIL_PATTERN = Pattern.compile(
-            "^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$");
-
     private final UserDAO userDAO = new UserDAO();
 
     /**
@@ -97,15 +95,8 @@ public class AuthService {
         if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
             throw new IllegalArgumentException("Password cannot exceed 72 UTF-8 bytes.");
         }
-        if (name == null || name.isBlank() || name.trim().length() > 80) {
-            throw new IllegalArgumentException("First name is required and must be at most 80 characters.");
-        }
-        if (surname == null || surname.isBlank() || surname.trim().length() > 80) {
-            throw new IllegalArgumentException("Surname is required and must be at most 80 characters.");
-        }
-        if (email == null || email.trim().length() > 120
-                || !EMAIL_PATTERN.matcher(email.trim()).matches()) {
-            throw new IllegalArgumentException("Enter a valid email address (up to 120 characters).");
-        }
+        ProfileValidator.validateName(name);
+        ProfileValidator.validateSurname(surname);
+        ProfileValidator.validateEmail(email);
     }
 }
