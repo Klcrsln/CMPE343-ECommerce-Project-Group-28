@@ -1,23 +1,29 @@
-
 import database.DatabaseInitializer;
+import menu.RoleMenu;
+import model.User;
+import service.AuthService;
 import util.InputHandler;
 
+import java.sql.SQLException;
+
+/**
+ * Application entry point and public login/registration menu.
+ */
 public class Main {
 
-    public static void main(String[] args) {
+    private static final AuthService authService = new AuthService();
 
+    public static void main(String[] args) {
         showWelcomeScreen();
 
-        boolean databaseReady = DatabaseInitializer.initialize();
-
-        if (!databaseReady) {
-            System.out.println("Application could not start.");
+        if (!DatabaseInitializer.initialize()) {
+            System.out.println("Application could not start. Check the database configuration.");
             return;
         }
 
         System.out.println("Application started successfully!");
-
         showMainMenu();
+        System.out.println("Thank you for visiting HepsiTrend!");
     }
 
     private static void showWelcomeScreen() {
@@ -26,41 +32,83 @@ public class Main {
         System.out.println("\u001B[36m    H E P S I T R E N D\u001B[0m");
         System.out.println("\u001B[33m  ✧ SHOP • SAVE • ENJOY ✧\u001B[0m");
         System.out.println("\u001B[32m  Your shopping journey starts here!\u001B[0m");
-        System.out.println("\n");
+        System.out.println();
     }
 
     private static void showMainMenu() {
-
         boolean running = true;
 
         while (running) {
-
             System.out.println("\n========== MAIN MENU ==========");
             System.out.println("1. Login");
-            System.out.println("2. Register");
-            System.out.println("3. Exit");
+            System.out.println("2. Register as Customer");
+            System.out.println("0. Exit");
             System.out.println("===============================");
 
             int choice = InputHandler.readInt("Choose an option: ");
-
             switch (choice) {
-
                 case 1:
-                    System.out.println("Login module will be integrated soon.");
+                    login();
                     break;
-
                 case 2:
-                    System.out.println("Registration module will be integrated soon.");
+                    register();
                     break;
-
-                case 3:
+                case 0:
                     running = false;
-                    System.out.println("Thank you for visiting HepsiTrend!");
-                    break;
-
+                    return;
                 default:
-                    System.out.println("Invalid choice! Please select 1, 2 or 3.");
+                    System.out.println("Invalid choice. Please select 0, 1, or 2.");
             }
+        }
+    }
+
+    private static void login() {
+        boolean retry = true;
+        while (retry) {
+            String username = InputHandler.readString("Username (or leave blank to return): ");
+            if (username.isEmpty()) {
+                return;
+            }
+
+            String password = InputHandler.readString("Password: ");
+            try {
+                User user = authService.login(username, password);
+                if (user == null) {
+                    System.out.println("Incorrect username or password.");
+                    retry = InputHandler.readYesNo("Would you like to try again? (yes/no): ");
+                    continue;
+                }
+
+                System.out.printf("Welcome, %s %s!%n", user.getName(), user.getSurname());
+                RoleMenu.show(user);
+                return;
+            } catch (SQLException e) {
+                System.out.println("Login failed because of a database error: " + e.getMessage());
+                return;
+            }
+        }
+    }
+
+    private static void register() {
+        System.out.println("\n=== CUSTOMER REGISTRATION ===");
+        String username = InputHandler.readString("Username (or leave blank to cancel): ");
+        if (username.isEmpty()) {
+            return;
+        }
+
+        String password = InputHandler.readString("Password: ");
+        String name = InputHandler.readString("First name: ");
+        String surname = InputHandler.readString("Surname: ");
+        String email = InputHandler.readString("Email: ");
+
+        try {
+            User user = authService.register(username, password, name, surname, email);
+            System.out.println("Registration successful. You are now logged in as a Customer.");
+            RoleMenu.show(user);
+        } catch (IllegalArgumentException e) {
+            System.out.println("Registration could not be completed: " + e.getMessage());
+        } catch (SQLException e) {
+            System.out.println("Registration failed because of a database error: " + e.getMessage());
         }
     }
 }
