@@ -8,7 +8,7 @@ import util.InputHandler;
 import java.sql.SQLException;
 
 /**
- * Lets a customer or seller edit and undo the last profile change in the current session.
+ * Lets signed-in users edit their own profile and undo the last profile change in the current session.
  */
 final class AccountSettingsMenu {
 
@@ -18,7 +18,7 @@ final class AccountSettingsMenu {
     /**
      * Displays the signed-in user's profile and its available actions.
      *
-     * @param user signed-in customer or seller
+     * @param user signed-in user
      * @return the account to display in the role menu
      */
     User show(User user) {
