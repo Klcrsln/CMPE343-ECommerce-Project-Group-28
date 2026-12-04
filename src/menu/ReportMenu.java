@@ -3,6 +3,7 @@ package menu;
 import dao.AdminActionDAO;
 import dao.ReportDAO;
 import model.AdminAction;
+import model.Role;
 import model.User;
 import service.ProductService;
 import util.ConsoleUI;
@@ -13,7 +14,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Purchase history, sales history, statistics and admin-only listings and undo.
+ * Website-styled reporting pages: purchase history cards, seller sales ledger, KPI metrics and admin directories.
  */
 final class ReportMenu {
 
@@ -25,41 +26,55 @@ final class ReportMenu {
     }
 
     /**
-     * Shows the signed-in user's own purchase history grouped by order.
+     * Shows the signed-in user's own purchase history grouped into order cards.
      *
      * @param user signed-in user
      */
     static void purchaseHistory(User user) {
         try {
-            ConsoleUI.title("MY PURCHASE HISTORY");
+            ConsoleUI.page("My Purchase History", "Home > Storefront > Purchase History");
             List<String[]> rows = reportDAO.purchaseHistory(user.getUserId());
             if (rows.isEmpty()) {
-                System.out.println("  You have not purchased anything yet.");
+                ConsoleUI.emptyState(
+                        "You have not placed any orders yet.",
+                        "Your completed Cash-on-Delivery orders and item snapshots will appear here."
+                );
+                InputHandler.waitForEnter();
                 return;
             }
-            String divider = "─".repeat(74);
+
+            int inner = ConsoleUI.PAGE_WIDTH - 2;
             String lastOrder = "";
             for (String[] r : rows) {
                 if (!r[0].equals(lastOrder)) {
                     if (!lastOrder.isEmpty()) {
-                        System.out.println(ConsoleUI.CYAN + divider + ConsoleUI.RESET);
+                        System.out.println(ConsoleUI.MUTED + "└" + "─".repeat(inner) + "┘" + ConsoleUI.RESET);
                     }
                     System.out.println();
-                    System.out.println(ConsoleUI.CYAN + divider + ConsoleUI.RESET);
-                    System.out.println(ConsoleUI.YELLOW + ConsoleUI.BOLD + "  Order #" + r[0] + ConsoleUI.RESET
-                            + "  │  Date: " + r[1]
-                            + "  │  Total: " + ConsoleUI.GREEN + ConsoleUI.BOLD + r[6] + " TL" + ConsoleUI.RESET);
-                    System.out.println(ConsoleUI.CYAN + divider + ConsoleUI.RESET);
+                    System.out.println(ConsoleUI.MUTED + "┌" + "─".repeat(inner) + "┐" + ConsoleUI.RESET);
+                    String headLeft = "  " + ConsoleUI.BRAND + ConsoleUI.BOLD + "ORDER #" + r[0] + ConsoleUI.RESET
+                            + ConsoleUI.MUTED + "   │   Placed on: " + ConsoleUI.RESET + r[1]
+                            + ConsoleUI.MUTED + "   │   " + ConsoleUI.RESET + ConsoleUI.GREEN + "[DELIVERED]" + ConsoleUI.RESET;
+                    String headRight = "Grand Total: " + ConsoleUI.GREEN + ConsoleUI.BOLD + r[6] + " TL  " + ConsoleUI.RESET;
+                    System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
+                            + ConsoleUI.splitRow(headLeft, headRight, inner)
+                            + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
+                    System.out.println(ConsoleUI.MUTED + "├" + "─".repeat(inner) + "┤" + ConsoleUI.RESET);
                     lastOrder = r[0];
                 }
-                System.out.println("    • " + ConsoleUI.fit(r[2], 32)
-                        + " x" + ConsoleUI.fit(r[3], 4)
-                        + " @ " + ConsoleUI.fit(r[4] + " TL", 12)
-                        + " = " + ConsoleUI.GREEN + r[5] + " TL" + ConsoleUI.RESET);
+                String itemLeft = "    • " + ConsoleUI.BOLD + ConsoleUI.fit(r[2], 44) + ConsoleUI.RESET
+                        + ConsoleUI.MUTED + "  Qty: " + ConsoleUI.RESET + ConsoleUI.fit("x" + r[3], 6)
+                        + ConsoleUI.MUTED + "  Unit: " + ConsoleUI.RESET + ConsoleUI.fit(r[4] + " TL", 14);
+                String itemRight = ConsoleUI.GREEN + r[5] + " TL  " + ConsoleUI.RESET;
+                System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
+                        + ConsoleUI.splitRow(itemLeft, itemRight, inner)
+                        + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
             }
-            System.out.println(ConsoleUI.CYAN + divider + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.MUTED + "└" + "─".repeat(inner) + "┘" + ConsoleUI.RESET);
+            InputHandler.waitForEnter();
         } catch (SQLException e) {
             ConsoleUI.error("Database error: " + e.getMessage());
+            InputHandler.waitForEnter();
         }
     }
 
@@ -70,101 +85,143 @@ final class ReportMenu {
      */
     static void sellerSales(User seller) {
         try {
-            ConsoleUI.title("SALES OF MY PRODUCTS");
+            ConsoleUI.page("Sales Ledger", "Home > Seller Center > Sales of My Products");
             List<String[]> rows = reportDAO.sellerSales(seller.getUserId());
             if (rows.isEmpty()) {
-                System.out.println("  None of your products have been sold yet.");
+                ConsoleUI.emptyState(
+                        "None of your products have been sold yet.",
+                        "Completed customer orders containing your products will appear here automatically."
+                );
+                InputHandler.waitForEnter();
                 return;
             }
-            String divider = "─".repeat(98);
-            System.out.println(ConsoleUI.CYAN + divider + ConsoleUI.RESET);
-            System.out.println(ConsoleUI.CYAN + ConsoleUI.BOLD
-                    + ConsoleUI.fit("Order", 7) + " │ "
-                    + ConsoleUI.fit("Date", 19) + " │ "
-                    + ConsoleUI.fit("Buyer", 14) + " │ "
-                    + ConsoleUI.fit("Product", 28) + " │ "
-                    + ConsoleUI.fit("Qty", 4) + " │ "
-                    + "Line Total" + ConsoleUI.RESET);
-            System.out.println(ConsoleUI.CYAN + divider + ConsoleUI.RESET);
+
+            int inner = ConsoleUI.PAGE_WIDTH - 2;
+            System.out.println(ConsoleUI.MUTED + "┌" + "─".repeat(inner) + "┐" + ConsoleUI.RESET);
+            String header = "  "
+                    + ConsoleUI.fit("Order", 9) + " │ "
+                    + ConsoleUI.fit("Date", 21) + " │ "
+                    + ConsoleUI.fit("Buyer", 18) + " │ "
+                    + ConsoleUI.fit("Product", 38) + " │ "
+                    + ConsoleUI.fit("Qty", 6) + " │ "
+                    + ConsoleUI.fitRight("Line Total", 14);
+            System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
+                    + ConsoleUI.CYAN + ConsoleUI.BOLD + ConsoleUI.fit(header, inner) + ConsoleUI.RESET
+                    + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.MUTED + "├" + "─".repeat(inner) + "┤" + ConsoleUI.RESET);
+
             for (String[] r : rows) {
-                System.out.println(ConsoleUI.YELLOW + ConsoleUI.fit("#" + r[0], 7) + ConsoleUI.RESET + " │ "
-                        + ConsoleUI.fit(r[1], 19) + " │ "
-                        + ConsoleUI.fit(r[2], 14) + " │ "
-                        + ConsoleUI.fit(r[3], 28) + " │ "
-                        + ConsoleUI.fit(r[4], 4) + " │ "
-                        + ConsoleUI.GREEN + r[5] + " TL" + ConsoleUI.RESET);
+                String row = "  "
+                        + ConsoleUI.BRAND + ConsoleUI.BOLD + ConsoleUI.fit("#" + r[0], 9) + ConsoleUI.RESET
+                        + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + ConsoleUI.fit(r[1], 21)
+                        + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + ConsoleUI.fit("@" + r[2], 18)
+                        + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + ConsoleUI.BOLD + ConsoleUI.fit(r[3], 38) + ConsoleUI.RESET
+                        + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + ConsoleUI.fit("x" + r[4], 6)
+                        + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + ConsoleUI.GREEN + ConsoleUI.BOLD
+                        + ConsoleUI.fitRight(r[5] + " TL", 14) + ConsoleUI.RESET;
+                System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
+                        + ConsoleUI.fit(row, inner)
+                        + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
             }
-            System.out.println(ConsoleUI.CYAN + divider + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.MUTED + "└" + "─".repeat(inner) + "┘" + ConsoleUI.RESET);
+            InputHandler.waitForEnter();
         } catch (SQLException e) {
             ConsoleUI.error("Database error: " + e.getMessage());
+            InputHandler.waitForEnter();
         }
     }
 
     /**
-     * Shows statistics: the seller's own, or system-wide ones for admins.
+     * Shows KPI statistics cards: the seller's own, or system-wide ones for admins.
      *
      * @param user signed-in seller or admin
      */
     static void statistics(User user) {
         try {
-            boolean admin = user.getRole() == model.Role.ADMIN;
-            ConsoleUI.title(admin ? "SYSTEM STATISTICS" : "MY STATISTICS");
-            Map<String, String> stats = admin ? reportDAO.systemStatistics()
+            boolean admin = user.getRole() == Role.ADMIN;
+            String title = admin ? "System Analytics" : "Seller Analytics";
+            String crumb = admin ? "Home > Admin Panel > System Statistics" : "Home > Seller Center > My Statistics";
+            ConsoleUI.page(title, crumb);
+
+            Map<String, String> stats = admin
+                    ? reportDAO.systemStatistics()
                     : reportDAO.sellerStatistics(user.getUserId());
-            String divider = "─".repeat(58);
-            System.out.println(ConsoleUI.CYAN + divider + ConsoleUI.RESET);
-            System.out.println(ConsoleUI.CYAN + ConsoleUI.BOLD
-                    + ConsoleUI.fit("Metric", 32) + " │ " + "Value" + ConsoleUI.RESET);
-            System.out.println(ConsoleUI.CYAN + divider + ConsoleUI.RESET);
+
+            int inner = ConsoleUI.PAGE_WIDTH - 2;
+            System.out.println(ConsoleUI.MUTED + "┌─ " + ConsoleUI.CYAN + ConsoleUI.BOLD
+                    + (admin ? "PLATFORM KPI METRICS " : "SELLER PERFORMANCE METRICS ")
+                    + ConsoleUI.RESET + ConsoleUI.MUTED + "─".repeat(admin ? inner - 23 : inner - 29) + "┐" + ConsoleUI.RESET);
+
             for (Map.Entry<String, String> e : stats.entrySet()) {
-                System.out.println(ConsoleUI.fit(e.getKey(), 32) + " │ "
-                        + ConsoleUI.GREEN + ConsoleUI.BOLD + e.getValue() + ConsoleUI.RESET);
+                String row = ConsoleUI.splitRow(
+                        "  ◆  " + ConsoleUI.BOLD + e.getKey() + ConsoleUI.RESET,
+                        ConsoleUI.GREEN + ConsoleUI.BOLD + e.getValue() + "    " + ConsoleUI.RESET,
+                        inner);
+                System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET + row + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
             }
-            System.out.println(ConsoleUI.CYAN + divider + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.MUTED + "└" + "─".repeat(inner) + "┘" + ConsoleUI.RESET);
+            InputHandler.waitForEnter();
         } catch (SQLException e) {
             ConsoleUI.error("Database error: " + e.getMessage());
+            InputHandler.waitForEnter();
         }
     }
 
-    /** Lists all users (admin view, read-only). */
+    /** Lists all users in a formatted directory table (admin view, read-only). */
     static void listUsers() {
         try {
-            ConsoleUI.title("ALL USERS");
-            String divider = "─".repeat(124);
-            System.out.println(ConsoleUI.CYAN + divider + ConsoleUI.RESET);
-            System.out.println(ConsoleUI.CYAN + ConsoleUI.BOLD
+            ConsoleUI.page("User Directory", "Home > Admin Panel > All Users");
+            List<String[]> users = reportDAO.listUsers();
+            int inner = ConsoleUI.PAGE_WIDTH - 2;
+
+            System.out.println(ConsoleUI.MUTED + "┌" + "─".repeat(inner) + "┐" + ConsoleUI.RESET);
+            String header = " "
                     + ConsoleUI.fit("ID", 4) + " │ "
                     + ConsoleUI.fit("Username", 15) + " │ "
-                    + ConsoleUI.fit("Full Name", 24) + " │ "
-                    + ConsoleUI.fit("Email", 28) + " │ "
-                    + ConsoleUI.fit("Role", 9) + " │ "
+                    + ConsoleUI.fit("Full Name", 23) + " │ "
+                    + ConsoleUI.fit("Email", 27) + " │ "
+                    + ConsoleUI.fit("Role", 11) + " │ "
                     + ConsoleUI.fit("Seller Status", 13) + " │ "
-                    + "Created" + ConsoleUI.RESET);
-            System.out.println(ConsoleUI.CYAN + divider + ConsoleUI.RESET);
-            List<String[]> users = reportDAO.listUsers();
+                    + "Registered";
+            System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
+                    + ConsoleUI.CYAN + ConsoleUI.BOLD + ConsoleUI.fit(header, inner) + ConsoleUI.RESET
+                    + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.MUTED + "├" + "─".repeat(inner) + "┤" + ConsoleUI.RESET);
+
             for (String[] r : users) {
-                System.out.println(ConsoleUI.YELLOW + ConsoleUI.fit(r[0], 4) + ConsoleUI.RESET + " │ "
-                        + ConsoleUI.fit(r[1], 15) + " │ "
-                        + ConsoleUI.fit(r[2], 24) + " │ "
-                        + ConsoleUI.fit(r[3], 28) + " │ "
-                        + ConsoleUI.MAGENTA + ConsoleUI.fit(r[4], 9) + ConsoleUI.RESET + " │ "
-                        + ConsoleUI.fit(r[5], 13) + " │ "
-                        + r[6]);
+                String row = " "
+                        + ConsoleUI.BRAND + ConsoleUI.BOLD + ConsoleUI.fit("#" + r[0], 4) + ConsoleUI.RESET
+                        + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + ConsoleUI.fit("@" + r[1], 15)
+                        + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + ConsoleUI.BOLD + ConsoleUI.fit(r[2], 23) + ConsoleUI.RESET
+                        + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + ConsoleUI.fit(r[3], 27)
+                        + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + ConsoleUI.fit(ConsoleUI.roleBadge(r[4]), 11)
+                        + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + ConsoleUI.fit(r[5], 13)
+                        + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + ConsoleUI.MUTED + ConsoleUI.fit(r[6], 10) + ConsoleUI.RESET;
+                System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
+                        + ConsoleUI.fit(row, inner)
+                        + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
             }
-            System.out.println(ConsoleUI.CYAN + divider + ConsoleUI.RESET);
-            System.out.println("  Total: " + users.size() + " user(s).");
+            System.out.println(ConsoleUI.MUTED + "├" + "─".repeat(inner) + "┤" + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
+                    + ConsoleUI.fit("  Total Registered Accounts: " + users.size(), inner)
+                    + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.MUTED + "└" + "─".repeat(inner) + "┘" + ConsoleUI.RESET);
+            InputHandler.waitForEnter();
         } catch (SQLException e) {
             ConsoleUI.error("Database error: " + e.getMessage());
+            InputHandler.waitForEnter();
         }
     }
 
     /** Lists all products including deleted ones (admin view, read-only). */
     static void listAllProducts() {
         try {
-            ConsoleUI.title("ALL PRODUCTS");
+            ConsoleUI.page("Master Product Audit", "Home > Admin Panel > All Products");
             ProductMenu.printTable(productService.listAll());
+            InputHandler.waitForEnter();
         } catch (SQLException e) {
             ConsoleUI.error("Database error: " + e.getMessage());
+            InputHandler.waitForEnter();
         }
     }
 
@@ -175,30 +232,46 @@ final class ReportMenu {
      */
     static void undoAdminAction(User admin) {
         try {
-            ConsoleUI.title("UNDO ADMIN ACTION");
+            ConsoleUI.page("Undo Admin Action", "Home > Admin Panel > Undo Last Action");
             AdminAction last = adminActionDAO.findLastUndoable(admin.getUserId());
             if (last == null) {
-                System.out.println("  You have no administrative actions to undo.");
+                ConsoleUI.emptyState(
+                        "No undoable administrative actions found.",
+                        "Your most recent seller approval or rejection can be reverted from this page."
+                );
+                InputHandler.waitForEnter();
                 return;
             }
-            String divider = "─".repeat(58);
-            System.out.println(ConsoleUI.CYAN + divider + ConsoleUI.RESET);
-            System.out.println("  Action      : " + ConsoleUI.YELLOW + last.getActionType() + ConsoleUI.RESET);
-            System.out.println("  Target User : " + ConsoleUI.BOLD + last.getTargetUsername() + ConsoleUI.RESET);
-            System.out.println("  Change      : " + last.getOldRole() + "/" + last.getOldStatus()
-                    + "  →  " + last.getNewRole() + "/" + last.getNewStatus());
-            System.out.println(ConsoleUI.CYAN + divider + ConsoleUI.RESET);
-            if (!InputHandler.readYesNo("Undo this action? (yes/no): ")) {
-                System.out.println("  Nothing was changed.");
+
+            int inner = ConsoleUI.PAGE_WIDTH - 2;
+            System.out.println(ConsoleUI.MUTED + "┌─ " + ConsoleUI.YELLOW + ConsoleUI.BOLD
+                    + "MOST RECENT ADMIN ACTION " + ConsoleUI.RESET
+                    + ConsoleUI.MUTED + "─".repeat(inner - 27) + "┐" + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
+                    + ConsoleUI.fit("  Action Type : " + ConsoleUI.BRAND + ConsoleUI.BOLD + last.getActionType() + ConsoleUI.RESET, inner)
+                    + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
+                    + ConsoleUI.fit("  Target User : @" + ConsoleUI.BOLD + last.getTargetUsername() + ConsoleUI.RESET, inner)
+                    + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
+                    + ConsoleUI.fit("  Transition  : " + last.getOldRole() + " / " + last.getOldStatus()
+                    + "   ──▶   " + last.getNewRole() + " / " + last.getNewStatus(), inner)
+                    + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.MUTED + "└" + "─".repeat(inner) + "┘" + ConsoleUI.RESET);
+            System.out.println();
+
+            if (!InputHandler.readYesNo("Revert this administrative action now? (y/n): ")) {
+                ConsoleUI.info("Undo cancelled — no changes were made.");
                 return;
             }
             if (adminActionDAO.undo(admin.getUserId(), last)) {
-                ConsoleUI.success("Action undone. The application is pending again.");
+                ConsoleUI.success("Action reverted! @" + last.getTargetUsername() + "'s application is PENDING again.");
             } else {
-                ConsoleUI.error("The user has changed since this action, so it cannot be undone.");
+                ConsoleUI.error("Target account changed since this action, so it can no longer be undone.");
             }
         } catch (SQLException e) {
             ConsoleUI.error("Database error: " + e.getMessage());
+            InputHandler.waitForEnter();
         }
     }
 }
