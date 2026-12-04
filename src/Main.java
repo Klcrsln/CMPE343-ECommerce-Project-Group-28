@@ -2,8 +2,13 @@ import database.DatabaseInitializer;
 import menu.RoleMenu;
 import model.User;
 import service.AuthService;
+import util.ConsoleUI;
 import util.InputHandler;
 
+import java.io.FileDescriptor;
+import java.io.FileOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 
 /**
@@ -13,37 +18,31 @@ public class Main {
 
     private static final AuthService authService = new AuthService();
 
+    /**
+     * Starts the application: UTF-8 console, startup animation, login loop and
+     * shutdown animation.
+     *
+     * @param args command-line arguments (unused)
+     */
     public static void main(String[] args) {
-        showWelcomeScreen();
+        System.setOut(new PrintStream(new FileOutputStream(FileDescriptor.out), true, StandardCharsets.UTF_8));
+        ConsoleUI.playStartup();
 
         if (!DatabaseInitializer.initialize()) {
-            System.out.println("Application could not start. Check the database configuration.");
+            ConsoleUI.error("Application could not start. Check the database configuration.");
             return;
         }
 
-        System.out.println("Application started successfully!");
         showMainMenu();
-        System.out.println("Thank you for visiting HepsiTrend!");
-    }
-
-    private static void showWelcomeScreen() {
-        System.out.println("\n");
-        System.out.println("\u001B[35m       ✦ WELCOME ✦\u001B[0m");
-        System.out.println("\u001B[36m    H E P S I T R E N D\u001B[0m");
-        System.out.println("\u001B[33m  ✧ SHOP • SAVE • ENJOY ✧\u001B[0m");
-        System.out.println("\u001B[32m  Your shopping journey starts here!\u001B[0m");
-        System.out.println();
+        ConsoleUI.playShutdown();
     }
 
     private static void showMainMenu() {
-        boolean running = true;
-
-        while (running) {
-            System.out.println("\n========== MAIN MENU ==========");
-            System.out.println("1. Login");
-            System.out.println("2. Register as Customer");
-            System.out.println("0. Exit");
-            System.out.println("===============================");
+        while (true) {
+            ConsoleUI.title("MAIN MENU");
+            ConsoleUI.menuOption(1, "Login");
+            ConsoleUI.menuOption(2, "Register as Customer");
+            ConsoleUI.menuOption(0, "Exit");
 
             int choice = InputHandler.readInt("Choose an option: ");
             switch (choice) {
@@ -54,17 +53,16 @@ public class Main {
                     register();
                     break;
                 case 0:
-                    running = false;
                     return;
                 default:
-                    System.out.println("Invalid choice. Please select 0, 1, or 2.");
+                    ConsoleUI.error("Invalid choice. Please select 0, 1, or 2.");
             }
         }
     }
 
     private static void login() {
         while (true) {
-            System.out.println("\n=== LOGIN ===");
+            ConsoleUI.title("LOGIN");
             String username = InputHandler.readString("Username (leave blank to return): ");
             if (username.isEmpty()) {
                 return;
@@ -74,18 +72,18 @@ public class Main {
             try {
                 User user = authService.login(username, password);
                 if (user == null) {
-                    System.out.println("Incorrect username or password.");
+                    ConsoleUI.error("Incorrect username or password.");
                     if (!InputHandler.readYesNo("Would you like to try again? (yes/no): ")) {
                         return;
                     }
                     continue;
                 }
 
-                System.out.println("Welcome, " + user.getFullName() + "!");
+                ConsoleUI.success("Welcome, " + user.getFullName() + "!");
                 RoleMenu.show(user);
                 return;
             } catch (SQLException e) {
-                System.out.println("Login failed because of a database error: " + e.getMessage());
+                ConsoleUI.error("Login failed because of a database error: " + e.getMessage());
                 return;
             }
         }
@@ -93,7 +91,7 @@ public class Main {
 
     private static void register() {
         while (true) {
-            System.out.println("\n=== CUSTOMER REGISTRATION ===");
+            ConsoleUI.title("CUSTOMER REGISTRATION");
             System.out.println("Username: 3-50 chars (letters, digits, '.', '_', '-'). Leave blank to cancel.");
             String username = InputHandler.readString("Username: ");
             if (username.isEmpty()) {
@@ -107,16 +105,16 @@ public class Main {
 
             try {
                 User user = authService.register(username, password, name, surname, email);
-                System.out.println("Registration successful. Welcome, " + user.getFullName() + "!");
+                ConsoleUI.success("Registration successful. Welcome, " + user.getFullName() + "!");
                 RoleMenu.show(user);
                 return;
             } catch (IllegalArgumentException e) {
-                System.out.println("Registration error: " + e.getMessage());
+                ConsoleUI.error("Registration error: " + e.getMessage());
                 if (!InputHandler.readYesNo("Would you like to try registering again? (yes/no): ")) {
                     return;
                 }
             } catch (SQLException e) {
-                System.out.println("Registration failed because of a database error: " + e.getMessage());
+                ConsoleUI.error("Registration failed because of a database error: " + e.getMessage());
                 return;
             }
         }
