@@ -66,6 +66,13 @@ public class ProductService {
     /**
      * Adds a product after validating every field.
      *
+     * @param sellerId seller's user ID
+     * @param categoryId category ID
+     * @param name product name
+     * @param price unit price excluding VAT
+     * @param condition NEW or SECONDHAND
+     * @param vat VAT percentage (0 to 100)
+     * @param stock initial stock quantity
      * @return new product ID
      * @throws IllegalArgumentException with a user-friendly message for invalid data
      * @throws SQLException on database failure
@@ -80,6 +87,14 @@ public class ProductService {
     /**
      * Updates the seller's own product after validating every field.
      *
+     * @param sellerId seller's user ID
+     * @param productId product ID to update
+     * @param categoryId updated category ID
+     * @param name updated product name
+     * @param price updated unit price excluding VAT
+     * @param condition updated condition (NEW or SECONDHAND)
+     * @param vat updated VAT percentage
+     * @param stock updated stock quantity
      * @return true if updated
      * @throws IllegalArgumentException with a user-friendly message for invalid data
      * @throws SQLException on database failure
@@ -94,6 +109,8 @@ public class ProductService {
     /**
      * Deletes the seller's own product.
      *
+     * @param sellerId seller's user ID
+     * @param productId product ID to delete
      * @return true if deleted
      * @throws SQLException on database failure
      */
@@ -104,6 +121,10 @@ public class ProductService {
     /**
      * Rates a purchased product with a score from 1 to 5.
      *
+     * @param userId buyer's user ID
+     * @param productId purchased product ID
+     * @param score rating score from 1 to 5
+     * @param comment optional review comment
      * @return false if the customer never bought the product
      * @throws IllegalArgumentException if the score or comment is invalid
      * @throws SQLException on database failure

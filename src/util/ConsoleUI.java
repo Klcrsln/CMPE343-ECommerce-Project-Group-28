@@ -53,15 +53,30 @@ public final class ConsoleUI {
     private ConsoleUI() {
     }
 
-    /** Sets the signed-in user shown in the top navigation bar, or {@code null} after logout. */
+    /**
+     * Sets the signed-in user shown in the top navigation bar, or {@code null} after logout.
+     *
+     * @param user signed-in user or {@code null}
+     */
     public static void setCurrentUser(User user) { currentUser = user; }
 
-    /** Returns the visible character length of {@code text}, ignoring ANSI escape codes. */
+    /**
+     * Returns the visible character length of {@code text}, ignoring ANSI escape codes.
+     *
+     * @param text string possibly containing ANSI codes
+     * @return visible character count
+     */
     public static int visibleLength(String text) {
         return (text == null || text.isEmpty()) ? 0 : ANSI_PATTERN.matcher(text).replaceAll("").length();
     }
 
-    /** Truncates or right-pads text to a fixed visible column width (ANSI-safe). */
+    /**
+     * Truncates or right-pads text to a fixed visible column width (ANSI-safe).
+     *
+     * @param text text to format
+     * @param width target column width
+     * @return formatted string
+     */
     public static String fit(String text, int width) {
         if (width <= 0) return "";
         String t = text == null ? "" : text;
@@ -69,7 +84,13 @@ public final class ConsoleUI {
         return plain.length() > width ? (width == 1 ? "…" : plain.substring(0, width - 1) + "…") : t + " ".repeat(width - plain.length());
     }
 
-    /** Left-pads text to align numbers and prices cleanly to the right. */
+    /**
+     * Left-pads text to align numbers and prices cleanly to the right.
+     *
+     * @param text text to align
+     * @param width target column width
+     * @return right-aligned string
+     */
     public static String fitRight(String text, int width) {
         if (width <= 0) return "";
         String t = text == null ? "" : text;
@@ -77,7 +98,13 @@ public final class ConsoleUI {
         return plain.length() > width ? (width == 1 ? "…" : plain.substring(0, width - 1) + "…") : " ".repeat(width - plain.length()) + t;
     }
 
-    /** Centers text within a fixed visible column width. */
+    /**
+     * Centers text within a fixed visible column width.
+     *
+     * @param text text to center
+     * @param width target column width
+     * @return centered string
+     */
     public static String center(String text, int width) {
         String t = text == null ? "" : text;
         int len = visibleLength(t);
@@ -86,7 +113,14 @@ public final class ConsoleUI {
         return " ".repeat(left) + t + " ".repeat(width - len - left);
     }
 
-    /** Formats a single line with left-aligned and right-aligned segments spanning {@code width} columns. */
+    /**
+     * Formats a single line with left-aligned and right-aligned segments spanning {@code width} columns.
+     *
+     * @param left left content
+     * @param right right content
+     * @param width total inner width
+     * @return aligned single-line row
+     */
     public static String splitRow(String left, String right, int width) {
         int leftLen = visibleLength(left);
         int rightLen = visibleLength(right);
@@ -100,6 +134,9 @@ public final class ConsoleUI {
     /**
      * Clears the screen and renders the persistent website header (brand bar, live cart/spin badges,
      * breadcrumb bar and any fresh flash notification).
+     *
+     * @param pageTitle active page title
+     * @param breadcrumb breadcrumb path separated by {@code " > "}
      */
     public static void page(String pageTitle, String breadcrumb) {
         clearScreen();
@@ -130,12 +167,20 @@ public final class ConsoleUI {
         renderPendingToastIfFresh();
     }
 
-    /** Backward-compatible page title helper. */
+    /**
+     * Backward-compatible page title helper.
+     *
+     * @param title page title
+     */
     public static void title(String title) {
         page(title, currentUser == null ? "Home > " + title : "Home > Storefront > " + title);
     }
 
-    /** Prints a styled section divider across the page. */
+    /**
+     * Prints a styled section divider across the page.
+     *
+     * @param heading section heading text
+     */
     public static void section(String heading) {
         String label = " ✦ " + heading.toUpperCase() + " ";
         System.out.println();
@@ -143,7 +188,11 @@ public final class ConsoleUI {
                 + MUTED + "─".repeat(Math.max(4, PAGE_WIDTH - label.length() - 4)) + RESET);
     }
 
-    /** Prints a full-width informational or promotional banner strip. */
+    /**
+     * Prints a full-width informational or promotional banner strip.
+     *
+     * @param text banner text
+     */
     public static void banner(String text) {
         int inner = PAGE_WIDTH - 2;
         System.out.println(MUTED + "┌" + "─".repeat(inner) + "┐" + RESET);
@@ -151,7 +200,13 @@ public final class ConsoleUI {
         System.out.println(MUTED + "└" + "─".repeat(inner) + "┘" + RESET);
     }
 
-    /** Renders menu choices as a two-column website navigation card with a separated {@code [0]} action row. */
+    /**
+     * Renders menu choices as a two-column website navigation card with a separated {@code [0]} action row.
+     *
+     * @param heading navigation card title
+     * @param options 1-based ordered option labels
+     * @param zeroLabel label for option {@code [0]}
+     */
     public static void menuGrid(String heading, List<String> options, String zeroLabel) {
         int inner = PAGE_WIDTH - 2;
         int colWidth = (inner - 6) / 2;
@@ -174,7 +229,12 @@ public final class ConsoleUI {
         System.out.println(MUTED + "└" + "─".repeat(inner) + "┘" + RESET);
     }
 
-    /** Prints a single formatted menu option for compact inline pickers. */
+    /**
+     * Prints a single formatted menu option for compact inline pickers.
+     *
+     * @param number option number
+     * @param label option label
+     */
     public static void menuOption(int number, String label) {
         if (number == 0) {
             System.out.println("  " + MUTED + "─".repeat(48) + RESET);
@@ -184,7 +244,12 @@ public final class ConsoleUI {
         }
     }
 
-    /** Prints a centered website empty-state card when a list or cart has no items. */
+    /**
+     * Prints a centered website empty-state card when a list or cart has no items.
+     *
+     * @param headline primary empty-state message
+     * @param hint secondary helper hint
+     */
     public static void emptyState(String headline, String hint) {
         int inner = PAGE_WIDTH - 2;
         System.out.println(MUTED + "┌" + "─".repeat(inner) + "┐" + RESET);
@@ -197,19 +262,37 @@ public final class ConsoleUI {
         System.out.println(MUTED + "└" + "─".repeat(inner) + "┘" + RESET);
     }
 
-    /** Prints an error message and queues a brief flash toast for immediate page refreshes. */
+    /**
+     * Prints an error message and queues a brief flash toast for immediate page refreshes.
+     *
+     * @param message error text
+     */
     public static void error(String message) { recordToast(message, RED, "✖"); System.out.println("  " + RED + BOLD + "✖ " + message + RESET); }
 
-    /** Prints a success message and queues a brief flash toast for immediate page refreshes. */
+    /**
+     * Prints a success message and queues a brief flash toast for immediate page refreshes.
+     *
+     * @param message success text
+     */
     public static void success(String message) { recordToast(message, GREEN, "✓"); System.out.println("  " + GREEN + BOLD + "✓ " + message + RESET); }
 
-    /** Prints an informational notice and queues a brief flash toast for immediate page refreshes. */
+    /**
+     * Prints an informational notice and queues a brief flash toast for immediate page refreshes.
+     *
+     * @param message informational text
+     */
     public static void info(String message) { recordToast(message, CYAN, "ℹ"); System.out.println("  " + CYAN + "ℹ " + message + RESET); }
 
     /** Clears any queued toast notification. */
     public static void clearToast() { pendingToastMessage = null; pendingToastTimestamp = 0L; }
 
-    /** Formats a star rating badge such as {@code ★★★★☆ 4.0(1)} or {@code ☆☆☆☆☆ New}. */
+    /**
+     * Formats a star rating badge such as {@code ★★★★☆ 4.0(1)} or {@code ☆☆☆☆☆ New}.
+     *
+     * @param avg average rating
+     * @param count rating count
+     * @return formatted rating string
+     */
     public static String stars(BigDecimal avg, int count) {
         if (count <= 0 || avg == null) {
             return MUTED + "☆☆☆☆☆ New    " + RESET;
@@ -219,7 +302,14 @@ public final class ConsoleUI {
                 + " " + fit(String.format("%.1f(%d)", avg, count), 7);
     }
 
-    /** Renders a horizontal progress bar for thresholds such as free shipping. */
+    /**
+     * Renders a horizontal progress bar for thresholds such as free shipping.
+     *
+     * @param current current value
+     * @param target target threshold
+     * @param width character width of the bar
+     * @return formatted progress bar string
+     */
     public static String progressBar(BigDecimal current, BigDecimal target, int width) {
         double ratio = target.signum() <= 0 ? 1.0
                 : Math.min(1.0, Math.max(0.0, current.doubleValue() / target.doubleValue()));
@@ -228,7 +318,12 @@ public final class ConsoleUI {
                 + MUTED + "░".repeat(Math.max(0, width - filled)) + RESET;
     }
 
-    /** Formats a colored role badge. */
+    /**
+     * Formats a colored role badge.
+     *
+     * @param role role name
+     * @return styled role badge
+     */
     public static String roleBadge(String role) {
         if ("ADMIN".equalsIgnoreCase(role)) return RED + BOLD + "[ADMIN]" + RESET;
         if ("SELLER".equalsIgnoreCase(role)) return MAGENTA + BOLD + "[SELLER]" + RESET;

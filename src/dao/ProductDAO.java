@@ -106,6 +106,13 @@ public class ProductDAO {
     /**
      * Inserts a new product for a seller.
      *
+     * @param sellerId seller's user ID
+     * @param categoryId product category ID
+     * @param name product name
+     * @param price unit price excluding VAT
+     * @param condition product condition (NEW or SECONDHAND)
+     * @param vatRate VAT percentage (0 to 100)
+     * @param stock initial stock quantity
      * @return generated product ID
      * @throws SQLException on database failure
      */
@@ -135,6 +142,14 @@ public class ProductDAO {
     /**
      * Updates a product, only if it belongs to the given seller.
      *
+     * @param sellerId seller's user ID
+     * @param productId product ID to update
+     * @param categoryId updated category ID
+     * @param name updated product name
+     * @param price updated unit price excluding VAT
+     * @param condition updated product condition
+     * @param vatRate updated VAT percentage
+     * @param stock updated stock quantity
      * @return true if a row was updated
      * @throws SQLException on database failure
      */
@@ -160,6 +175,8 @@ public class ProductDAO {
      * Deletes a product from the catalogue (soft delete keeps order history intact),
      * only if it belongs to the given seller.
      *
+     * @param sellerId seller's user ID
+     * @param productId product ID to soft-delete
      * @return true if a product was deleted
      * @throws SQLException on database failure
      */
@@ -176,6 +193,9 @@ public class ProductDAO {
     /**
      * Checks whether a customer has purchased a product.
      *
+     * @param userId buyer's user ID
+     * @param productId product ID
+     * @return true if the user has purchased the product
      * @throws SQLException on database failure
      */
     public boolean hasPurchased(int userId, int productId) throws SQLException {
@@ -195,6 +215,10 @@ public class ProductDAO {
      * Saves (or replaces) a customer's rating and recalculates the product's average.
      * Fails if the customer never purchased the product.
      *
+     * @param userId buyer's user ID
+     * @param productId purchased product ID
+     * @param score rating score from 1 to 5
+     * @param comment optional review comment
      * @return true if the rating was saved
      * @throws SQLException on database failure
      */

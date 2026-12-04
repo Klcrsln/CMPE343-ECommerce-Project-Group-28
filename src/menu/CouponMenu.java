@@ -15,7 +15,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Rewards & Lucky Coupon Wheel hub: active vouchers, redeemed history, prize probability bars and wheel animation.
+ * Rewards and Lucky Coupon Wheel hub: active vouchers, redeemed history, prize probability bars and wheel animation.
  */
 public final class CouponMenu {
 

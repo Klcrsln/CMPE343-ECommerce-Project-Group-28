@@ -32,6 +32,16 @@ public class Customer extends User {
 
     /**
      * Protected constructor for subclasses that inherit customer capabilities.
+     *
+     * @param userId unique user ID
+     * @param username account username
+     * @param passwordHash BCrypt password hash
+     * @param name first name
+     * @param surname surname
+     * @param email email address
+     * @param role account role
+     * @param sellerStatus seller application status
+     * @param createdAt account creation timestamp
      */
     protected Customer(int userId, String username, String passwordHash,
                        String name, String surname, String email,
