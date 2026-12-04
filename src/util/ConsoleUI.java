@@ -1,11 +1,19 @@
 package util;
 
+import database.DatabaseConnection;
 import model.User;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
- * Console helpers: colors, boxed menu headers showing the signed-in user's name, tables and ASCII animations.
+ * Terminal Website UI (TUI) framework for HepsiTrend: renders the persistent top navigation bar,
+ * breadcrumbs, toast notifications, 2-column action cards, status badges and progress meters.
  */
 public final class ConsoleUI {
 
@@ -13,207 +21,280 @@ public final class ConsoleUI {
     public static final String RESET = "\u001B[0m";
     /** ANSI bold. */
     public static final String BOLD = "\u001B[1m";
-    /** ANSI cyan. */
-    public static final String CYAN = "\u001B[36m";
-    /** ANSI yellow. */
-    public static final String YELLOW = "\u001B[33m";
-    /** ANSI green. */
-    public static final String GREEN = "\u001B[32m";
-    /** ANSI red. */
-    public static final String RED = "\u001B[31m";
-    /** ANSI magenta. */
-    public static final String MAGENTA = "\u001B[35m";
+    /** Brand primary orange (readable on both dark and light terminals). */
+    public static final String BRAND = "\u001B[38;5;208m";
+    /** Crisp teal/cyan accent. */
+    public static final String CYAN = "\u001B[38;5;37m";
+    /** Warm gold/amber accent. */
+    public static final String YELLOW = "\u001B[38;5;172m";
+    /** Emerald green. */
+    public static final String GREEN = "\u001B[38;5;34m";
+    /** Crimson red. */
+    public static final String RED = "\u001B[38;5;196m";
+    /** Royal purple. */
+    public static final String MAGENTA = "\u001B[38;5;135m";
+    /** Neutral slate gray for borders and hints. */
+    public static final String MUTED = "\u001B[38;5;244m";
+    /** Accent blue for URLs and links. */
+    public static final String BLUE = "\u001B[38;5;33m";
 
-    private static final int BOX_WIDTH = 50;
+    /** Standard full-page viewport width. */
+    public static final int PAGE_WIDTH = 124;
 
-    private static final String[] LOGO = {
-            "█   █ █████ ████  █████ █████ █████ ████  █████ █   █ ████ ",
-            "█   █ █     █   █ █       █     █   █   █ █     ██  █ █   █",
-            "█████ ████  ████  █████   █     █   ████  ████  █ █ █ █   █",
-            "█   █ █     █         █   █     █   █  █  █     █  ██ █   █",
-            "█   █ █████ █     █████ █████   █   █   █ █████ █   █ ████ "
-    };
+    private static final Pattern ANSI_PATTERN = Pattern.compile("\u001B\\[[0-9;?]*[a-zA-Z]");
+    private static final long TOAST_TTL_MILLIS = 1800L;
 
     private static User currentUser;
+    private static String pendingToastMessage;
+    private static String pendingToastColor;
+    private static String pendingToastIcon;
+    private static long pendingToastTimestamp;
 
     private ConsoleUI() {
     }
 
-    /**
-     * Sets the user whose name is shown at the top of every menu.
-     *
-     * @param user signed-in user or null after logout
-     */
-    public static void setCurrentUser(User user) {
-        currentUser = user;
+    /** Sets the signed-in user shown in the top navigation bar, or {@code null} after logout. */
+    public static void setCurrentUser(User user) { currentUser = user; }
+
+    /** Returns the visible character length of {@code text}, ignoring ANSI escape codes. */
+    public static int visibleLength(String text) {
+        return (text == null || text.isEmpty()) ? 0 : ANSI_PATTERN.matcher(text).replaceAll("").length();
     }
 
-    /**
-     * Prints a boxed menu title; when someone is signed in, their name and surname are shown inside the header.
-     *
-     * @param title menu title
-     */
-    public static void title(String title) {
-        String border = "═".repeat(BOX_WIDTH);
-        System.out.println();
-        System.out.println(CYAN + "╔" + border + "╗" + RESET);
-        System.out.println(CYAN + "║  " + BOLD + fit(title, BOX_WIDTH - 2) + RESET + CYAN + "║" + RESET);
-        if (currentUser != null) {
-            String userInfo = currentUser.getName() + " " + currentUser.getSurname()
-                    + " [" + currentUser.getRole() + "]";
-            System.out.println(CYAN + "║  " + MAGENTA + fit(userInfo, BOX_WIDTH - 2) + CYAN + "║" + RESET);
+    /** Truncates or right-pads text to a fixed visible column width (ANSI-safe). */
+    public static String fit(String text, int width) {
+        if (width <= 0) return "";
+        String t = text == null ? "" : text;
+        String plain = ANSI_PATTERN.matcher(t).replaceAll("");
+        return plain.length() > width ? (width == 1 ? "…" : plain.substring(0, width - 1) + "…") : t + " ".repeat(width - plain.length());
+    }
+
+    /** Left-pads text to align numbers and prices cleanly to the right. */
+    public static String fitRight(String text, int width) {
+        if (width <= 0) return "";
+        String t = text == null ? "" : text;
+        String plain = ANSI_PATTERN.matcher(t).replaceAll("");
+        return plain.length() > width ? (width == 1 ? "…" : plain.substring(0, width - 1) + "…") : " ".repeat(width - plain.length()) + t;
+    }
+
+    /** Centers text within a fixed visible column width. */
+    public static String center(String text, int width) {
+        String t = text == null ? "" : text;
+        int len = visibleLength(t);
+        if (len >= width) return fit(t, width);
+        int left = (width - len) / 2;
+        return " ".repeat(left) + t + " ".repeat(width - len - left);
+    }
+
+    /** Formats a single line with left-aligned and right-aligned segments spanning {@code width} columns. */
+    public static String splitRow(String left, String right, int width) {
+        int leftLen = visibleLength(left);
+        int rightLen = visibleLength(right);
+        if (leftLen + rightLen + 2 > width) {
+            left = fit(left, Math.max(1, width - rightLen - 2));
+            leftLen = visibleLength(left);
         }
-        System.out.println(CYAN + "╚" + border + "╝" + RESET);
+        return left + " ".repeat(Math.max(1, width - leftLen - rightLen)) + right;
     }
 
     /**
-     * Prints a formatted menu option. Option 0 is separated with a divider line.
-     *
-     * @param number option number
-     * @param label option text
+     * Clears the screen and renders the persistent website header (brand bar, live cart/spin badges,
+     * breadcrumb bar and any fresh flash notification).
      */
+    public static void page(String pageTitle, String breadcrumb) {
+        clearScreen();
+        int inner = PAGE_WIDTH - 2;
+        String brandLeft = "  " + BRAND + BOLD + "✦ HEPSITREND" + RESET
+                + MUTED + "  │  " + RESET + BLUE + "https://hepsitrend.store" + RESET;
+
+        String sessionRight;
+        if (currentUser != null) {
+            int[] badges = fetchLiveBadges(currentUser.getUserId());
+            String cartBadge = (badges[0] > 0 ? BRAND + BOLD : MUTED) + "Cart [" + badges[0] + "]" + RESET;
+            String spinBadge = (badges[1] > 0 ? GREEN + BOLD : MUTED) + "Spins [" + badges[1] + "]" + RESET;
+            sessionRight = GREEN + "● " + RESET + BOLD + currentUser.getFullName() + RESET
+                    + " " + roleBadge(currentUser.getRole().name())
+                    + MUTED + "  │  " + RESET + cartBadge + MUTED + "  │  " + RESET + spinBadge + "  ";
+        } else {
+            sessionRight = MUTED + "○ Guest Session  │  " + RESET + GREEN + "Cash on Delivery" + RESET
+                    + MUTED + "  │  " + RESET + BRAND + "5% First-Order Gift  " + RESET;
+        }
+
+        System.out.println(BRAND + "╔" + "═".repeat(inner) + "╗" + RESET);
+        System.out.println(BRAND + "║" + RESET + splitRow(brandLeft, sessionRight, inner) + BRAND + "║" + RESET);
+        System.out.println(BRAND + "╠" + "─".repeat(inner) + "╣" + RESET);
+        System.out.println(BRAND + "║" + RESET
+                + splitRow("  " + formatBreadcrumb(breadcrumb), BRAND + BOLD + "▸ " + pageTitle.toUpperCase() + "  " + RESET, inner)
+                + BRAND + "║" + RESET);
+        System.out.println(BRAND + "╚" + "═".repeat(inner) + "╝" + RESET);
+        renderPendingToastIfFresh();
+    }
+
+    /** Backward-compatible page title helper. */
+    public static void title(String title) {
+        page(title, currentUser == null ? "Home > " + title : "Home > Storefront > " + title);
+    }
+
+    /** Prints a styled section divider across the page. */
+    public static void section(String heading) {
+        String label = " ✦ " + heading.toUpperCase() + " ";
+        System.out.println();
+        System.out.println(MUTED + "──" + RESET + CYAN + BOLD + label + RESET
+                + MUTED + "─".repeat(Math.max(4, PAGE_WIDTH - label.length() - 4)) + RESET);
+    }
+
+    /** Prints a full-width informational or promotional banner strip. */
+    public static void banner(String text) {
+        int inner = PAGE_WIDTH - 2;
+        System.out.println(MUTED + "┌" + "─".repeat(inner) + "┐" + RESET);
+        System.out.println(MUTED + "│" + RESET + center(text, inner) + MUTED + "│" + RESET);
+        System.out.println(MUTED + "└" + "─".repeat(inner) + "┘" + RESET);
+    }
+
+    /** Renders menu choices as a two-column website navigation card with a separated {@code [0]} action row. */
+    public static void menuGrid(String heading, List<String> options, String zeroLabel) {
+        int inner = PAGE_WIDTH - 2;
+        int colWidth = (inner - 6) / 2;
+        String headerTag = "─ " + heading.toUpperCase() + " ";
+        System.out.println();
+        System.out.println(MUTED + "┌─" + CYAN + BOLD + headerTag + RESET
+                + MUTED + "─".repeat(Math.max(2, inner - headerTag.length() - 1)) + "┐" + RESET);
+        for (int i = 0; i < options.size(); i += 2) {
+            String leftCell = formatActionButton(i + 1, options.get(i), colWidth);
+            String rightCell = (i + 1 < options.size())
+                    ? formatActionButton(i + 2, options.get(i + 1), colWidth) : " ".repeat(colWidth);
+            System.out.println(MUTED + "│" + RESET + fit("  " + leftCell + "  " + rightCell + "  ", inner) + MUTED + "│" + RESET);
+        }
+        if (zeroLabel != null && !zeroLabel.isEmpty()) {
+            System.out.println(MUTED + "├" + "─".repeat(inner) + "┤" + RESET);
+            System.out.println(MUTED + "│" + RESET
+                    + fit("  " + RED + BOLD + "[0]" + RESET + " " + MUTED + "← " + RESET + zeroLabel, inner)
+                    + MUTED + "│" + RESET);
+        }
+        System.out.println(MUTED + "└" + "─".repeat(inner) + "┘" + RESET);
+    }
+
+    /** Prints a single formatted menu option for compact inline pickers. */
     public static void menuOption(int number, String label) {
         if (number == 0) {
-            System.out.println("  " + "─".repeat(BOX_WIDTH - 2));
-            System.out.println("  " + RED + "[0]" + RESET + " " + label);
-            System.out.println();
+            System.out.println("  " + MUTED + "─".repeat(48) + RESET);
+            System.out.println("  " + RED + BOLD + "[0]" + RESET + " ← " + label + "\n");
         } else {
-            System.out.println("  " + YELLOW + "[" + number + "]" + RESET + " " + label);
+            System.out.println("  " + BRAND + BOLD + "[" + number + "]" + RESET + " ▸ " + label);
         }
     }
 
-    /**
-     * Prints an error message in red.
-     *
-     * @param message the message
-     */
-    public static void error(String message) {
-        System.out.println(RED + "✖ " + message + RESET);
+    /** Prints a centered website empty-state card when a list or cart has no items. */
+    public static void emptyState(String headline, String hint) {
+        int inner = PAGE_WIDTH - 2;
+        System.out.println(MUTED + "┌" + "─".repeat(inner) + "┐" + RESET);
+        System.out.println(MUTED + "│" + RESET + " ".repeat(inner) + MUTED + "│" + RESET);
+        System.out.println(MUTED + "│" + RESET + center(YELLOW + BOLD + "○  " + headline + RESET, inner) + MUTED + "│" + RESET);
+        if (hint != null && !hint.isEmpty()) {
+            System.out.println(MUTED + "│" + RESET + center(MUTED + hint + RESET, inner) + MUTED + "│" + RESET);
+        }
+        System.out.println(MUTED + "│" + RESET + " ".repeat(inner) + MUTED + "│" + RESET);
+        System.out.println(MUTED + "└" + "─".repeat(inner) + "┘" + RESET);
     }
 
-    /**
-     * Prints a success message in green.
-     *
-     * @param message the message
-     */
-    public static void success(String message) {
-        System.out.println(GREEN + "✔ " + message + RESET);
+    /** Prints an error message and queues a brief flash toast for immediate page refreshes. */
+    public static void error(String message) { recordToast(message, RED, "✖"); System.out.println("  " + RED + BOLD + "✖ " + message + RESET); }
+
+    /** Prints a success message and queues a brief flash toast for immediate page refreshes. */
+    public static void success(String message) { recordToast(message, GREEN, "✓"); System.out.println("  " + GREEN + BOLD + "✓ " + message + RESET); }
+
+    /** Prints an informational notice and queues a brief flash toast for immediate page refreshes. */
+    public static void info(String message) { recordToast(message, CYAN, "ℹ"); System.out.println("  " + CYAN + "ℹ " + message + RESET); }
+
+    /** Clears any queued toast notification. */
+    public static void clearToast() { pendingToastMessage = null; pendingToastTimestamp = 0L; }
+
+    /** Formats a star rating badge such as {@code ★★★★☆ 4.0(1)} or {@code ☆☆☆☆☆ New}. */
+    public static String stars(BigDecimal avg, int count) {
+        if (count <= 0 || avg == null) {
+            return MUTED + "☆☆☆☆☆ New    " + RESET;
+        }
+        int filled = Math.max(0, Math.min(5, avg.setScale(0, RoundingMode.HALF_UP).intValue()));
+        return YELLOW + "★".repeat(filled) + MUTED + "☆".repeat(5 - filled) + RESET
+                + " " + fit(String.format("%.1f(%d)", avg, count), 7);
     }
 
-    /**
-     * Truncates or pads text to a fixed column width.
-     *
-     * @param text text
-     * @param width column width
-     * @return fitted text
-     */
-    public static String fit(String text, int width) {
-        if (text == null) {
-            text = "";
-        }
-        if (text.length() > width) {
-            return text.substring(0, width - 1) + "…";
-        }
-        StringBuilder sb = new StringBuilder(text);
-        while (sb.length() < width) {
-            sb.append(' ');
-        }
-        return sb.toString();
+    /** Renders a horizontal progress bar for thresholds such as free shipping. */
+    public static String progressBar(BigDecimal current, BigDecimal target, int width) {
+        double ratio = target.signum() <= 0 ? 1.0
+                : Math.min(1.0, Math.max(0.0, current.doubleValue() / target.doubleValue()));
+        int filled = (int) Math.round(ratio * width);
+        return (ratio >= 1.0 ? GREEN : BRAND) + "█".repeat(filled)
+                + MUTED + "░".repeat(Math.max(0, width - filled)) + RESET;
     }
 
-    /**
-     * Plays the startup ASCII animation: writes HEPSITREND from left to right, pauses,
-     * then erases the letters one by one.
-     */
-    public static void playStartup() {
-        int letterCount = 10;
-        int letterWidth = 6;
-
-        // Reveal left to right
-        for (int i = 1; i <= letterCount; i++) {
-            drawLogo(Math.min(i * letterWidth, LOGO[0].length()));
-            pause(130);
-        }
-
-        System.out.println(YELLOW + "\n            ✦ SHOP • SAVE • ENJOY ✦" + RESET);
-        pause(650);
-
-        // Erase one letter at a time
-        for (int i = letterCount - 1; i >= 0; i--) {
-            drawLogo(i * letterWidth);
-            pause(100);
-        }
-
-        clearScreen();
-        System.out.println(CYAN + BOLD + "  ✦ WELCOME TO HEPSITREND ✦" + RESET);
+    /** Formats a colored role badge. */
+    public static String roleBadge(String role) {
+        if ("ADMIN".equalsIgnoreCase(role)) return RED + BOLD + "[ADMIN]" + RESET;
+        if ("SELLER".equalsIgnoreCase(role)) return MAGENTA + BOLD + "[SELLER]" + RESET;
+        return CYAN + BOLD + "[CUSTOMER]" + RESET;
     }
 
-    private static void drawLogo(int visibleChars) {
-        clearScreen();
-        System.out.println();
-        for (String line : LOGO) {
-            System.out.println("  " + CYAN + BOLD + line.substring(0, visibleChars) + RESET);
-        }
-    }
-
-    /** Plays the shutdown ASCII animation. */
-    public static void playShutdown() {
-        String[] frames = {"(^_^)/  Goodbye!", "(^_^)   Goodbye!", "(^_^)/  See you soon!", "(-_-)   zzz..."};
-        for (String frame : frames) {
-            System.out.print("\r" + YELLOW + "   " + fit(frame, 24) + RESET);
-            pause(350);
-        }
-        System.out.println();
-        loadingBar("Closing", 20);
-        System.out.println(CYAN + "\n   Thank you for visiting HepsiTrend!\n" + RESET);
-    }
-
-    /**
-     * Animates the coupon wheel: a pointer runs over the prizes, slows down and stops on the winner.
-     *
-     * @param labels prize labels in wheel order
-     * @param winnerIndex index of the prize that was won
-     */
-    public static void playWheel(List<String> labels, int winnerIndex) {
-        int n = labels.size();
-        int lastStep = n * 3 + winnerIndex;
-        for (int step = 0; step <= lastStep; step++) {
-            int current = step % n;
-            StringBuilder line = new StringBuilder("\r   ");
-            for (int i = 0; i < n; i++) {
-                if (i == current) {
-                    line.append(YELLOW).append("▶ ").append(labels.get(i)).append(" ◀").append(RESET);
-                } else {
-                    line.append("  ").append(labels.get(i)).append("  ");
-                }
-                line.append("  ");
-            }
-            System.out.print(line);
-            int stepsLeft = lastStep - step;
-            pause(stepsLeft < n ? 100 + (n - stepsLeft) * 90 : 60);
-        }
-        System.out.println();
-    }
-
-    private static void loadingBar(String label, int width) {
-        for (int i = 0; i <= width; i++) {
-            System.out.print("\r" + GREEN + "   " + label + " [" + "█".repeat(i) + "░".repeat(width - i)
-                    + "] " + (i * 100 / width) + "%" + RESET);
-            pause(40);
-        }
-        System.out.println();
-    }
-
-    private static void clearScreen() {
+    /** Clears the terminal screen and places the cursor at row 1, column 1. */
+    public static void clearScreen() {
         System.out.print("\u001B[H\u001B[2J");
         System.out.flush();
     }
 
-    private static void pause(int millis) {
-        try {
-            Thread.sleep(millis);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+    private static String formatActionButton(int number, String label, int colWidth) {
+        String prefix = BRAND + BOLD + fit("[" + number + "]", 4) + RESET + " " + CYAN + "▸" + RESET + " ";
+        return prefix + fit(label, Math.max(4, colWidth - 7));
+    }
+
+    private static String formatBreadcrumb(String breadcrumb) {
+        if (breadcrumb == null || breadcrumb.isBlank()) return BOLD + "Home" + RESET;
+        String[] parts = breadcrumb.split("\\s*>\\s*");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < parts.length; i++) {
+            if (i > 0) sb.append(MUTED).append("  ›  ").append(RESET);
+            sb.append(i == parts.length - 1 ? BOLD : MUTED).append(parts[i].trim()).append(RESET);
         }
+        return sb.toString();
+    }
+
+    private static void recordToast(String message, String color, String icon) {
+        pendingToastMessage = message;
+        pendingToastColor = color;
+        pendingToastIcon = icon;
+        pendingToastTimestamp = System.currentTimeMillis();
+    }
+
+    private static void renderPendingToastIfFresh() {
+        if (pendingToastMessage == null) return;
+        long age = System.currentTimeMillis() - pendingToastTimestamp;
+        String msg = pendingToastMessage, col = pendingToastColor, ico = pendingToastIcon;
+        clearToast();
+        if (age <= TOAST_TTL_MILLIS) {
+            int inner = PAGE_WIDTH - 2;
+            System.out.println(col + "┌" + "─".repeat(inner) + "┐" + RESET);
+            System.out.println(col + "│" + RESET + fit("  " + col + BOLD + ico + "  " + msg + RESET, inner) + col + "│" + RESET);
+            System.out.println(col + "└" + "─".repeat(inner) + "┘" + RESET);
+        }
+    }
+
+    private static int[] fetchLiveBadges(int userId) {
+        int cartQty = 0, spins = 0;
+        String sql = "SELECT "
+                + "(SELECT COALESCE(SUM(ci.quantity), 0) FROM cart_items ci "
+                + " JOIN products p ON p.product_id = ci.product_id WHERE ci.user_id = ? AND p.is_active = 1) AS cart_qty, "
+                + "(SELECT COUNT(*) FROM orders o WHERE o.user_id = ? AND o.wheel_spun = 0) AS spins";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            ps.setInt(2, userId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    cartQty = rs.getInt("cart_qty");
+                    spins = rs.getInt("spins");
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return new int[]{cartQty, spins};
     }
 }
