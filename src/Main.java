@@ -63,9 +63,9 @@ public class Main {
     }
 
     private static void login() {
-        boolean retry = true;
-        while (retry) {
-            String username = InputHandler.readString("Username (or leave blank to return): ");
+        while (true) {
+            System.out.println("\n=== LOGIN ===");
+            String username = InputHandler.readString("Username (leave blank to return): ");
             if (username.isEmpty()) {
                 return;
             }
@@ -75,11 +75,13 @@ public class Main {
                 User user = authService.login(username, password);
                 if (user == null) {
                     System.out.println("Incorrect username or password.");
-                    retry = InputHandler.readYesNo("Would you like to try again? (yes/no): ");
+                    if (!InputHandler.readYesNo("Would you like to try again? (yes/no): ")) {
+                        return;
+                    }
                     continue;
                 }
 
-                System.out.printf("Welcome, %s %s!%n", user.getName(), user.getSurname());
+                System.out.println("Welcome, " + user.getFullName() + "!");
                 RoleMenu.show(user);
                 return;
             } catch (SQLException e) {
@@ -90,25 +92,33 @@ public class Main {
     }
 
     private static void register() {
-        System.out.println("\n=== CUSTOMER REGISTRATION ===");
-        String username = InputHandler.readString("Username (or leave blank to cancel): ");
-        if (username.isEmpty()) {
-            return;
-        }
+        while (true) {
+            System.out.println("\n=== CUSTOMER REGISTRATION ===");
+            System.out.println("Username: 3-50 chars (letters, digits, '.', '_', '-'). Leave blank to cancel.");
+            String username = InputHandler.readString("Username: ");
+            if (username.isEmpty()) {
+                return;
+            }
 
-        String password = InputHandler.readString("Password: ");
-        String name = InputHandler.readString("First name: ");
-        String surname = InputHandler.readString("Surname: ");
-        String email = InputHandler.readString("Email: ");
+            String password = InputHandler.readString("Password (1-72 UTF-8 bytes): ");
+            String name = InputHandler.readString("First name: ");
+            String surname = InputHandler.readString("Surname: ");
+            String email = InputHandler.readString("Email (e.g. name@example.com): ");
 
-        try {
-            User user = authService.register(username, password, name, surname, email);
-            System.out.println("Registration successful. You are now logged in as a Customer.");
-            RoleMenu.show(user);
-        } catch (IllegalArgumentException e) {
-            System.out.println("Registration could not be completed: " + e.getMessage());
-        } catch (SQLException e) {
-            System.out.println("Registration failed because of a database error: " + e.getMessage());
+            try {
+                User user = authService.register(username, password, name, surname, email);
+                System.out.println("Registration successful. Welcome, " + user.getFullName() + "!");
+                RoleMenu.show(user);
+                return;
+            } catch (IllegalArgumentException e) {
+                System.out.println("Registration error: " + e.getMessage());
+                if (!InputHandler.readYesNo("Would you like to try registering again? (yes/no): ")) {
+                    return;
+                }
+            } catch (SQLException e) {
+                System.out.println("Registration failed because of a database error: " + e.getMessage());
+                return;
+            }
         }
     }
 }

@@ -2,7 +2,6 @@ package service;
 
 import dao.UserDAO;
 import model.ProfileChange;
-import model.Role;
 import model.User;
 import util.ProfileValidator;
 
@@ -10,7 +9,7 @@ import java.sql.SQLException;
 import java.sql.SQLIntegrityConstraintViolationException;
 
 /**
- * Loads and edits the signed-in customer's or seller's own profile.
+ * Loads and edits the signed-in user's own profile.
  */
 public class AccountSettingsService {
 
@@ -19,14 +18,14 @@ public class AccountSettingsService {
     /**
      * Loads the signed-in user's current profile before editing.
      *
-     * @param user signed-in customer or seller
+     * @param user signed-in user
      * @return current account as stored in the database
-     * @throws IllegalArgumentException if the current role cannot edit a profile
+     * @throws IllegalArgumentException if the signed-in account is missing
      * @throws IllegalStateException if the account has been removed or its role has changed
      * @throws SQLException if the profile cannot be read
      */
     public User loadProfile(User user) throws SQLException {
-        requireEditableRole(user);
+        requireSignedInUser(user);
         User current = userDAO.findById(user.getUserId());
         if (current == null || current.getRole() != user.getRole()) {
             throw new IllegalStateException("Your account has changed. Log out and sign in again.");
@@ -42,12 +41,12 @@ public class AccountSettingsService {
      * @param surname new surname, or blank to keep the current value
      * @param email new email address, or blank to keep the current value
      * @return the saved change, or null if all values were already current
-     * @throws IllegalArgumentException if the role or any new field is invalid
+     * @throws IllegalArgumentException if the account is missing or any new field is invalid
      * @throws IllegalStateException if the displayed profile is out of date
      * @throws SQLException if the profile cannot be saved
      */
     public ProfileChange updateProfile(User current, String name, String surname, String email) throws SQLException {
-        requireEditableRole(current);
+        requireSignedInUser(current);
         String newName = updatedValue(name, current.getName());
         String newSurname = updatedValue(surname, current.getSurname());
         String newEmail = updatedValue(email, current.getEmail());
@@ -76,14 +75,14 @@ public class AccountSettingsService {
     /**
      * Restores the previous profile after the user confirms the undo.
      *
-     * @param current current customer or seller account
+     * @param current signed-in account
      * @param change the edit selected for undo in this session
-     * @throws IllegalArgumentException if the role cannot edit a profile or the old email is already in use
+     * @throws IllegalArgumentException if the account is missing or the old email is already in use
      * @throws IllegalStateException if the account no longer matches the saved profile
      * @throws SQLException if the previous profile cannot be restored
      */
     public void undoProfile(User current, ProfileChange change) throws SQLException {
-        requireEditableRole(current);
+        requireSignedInUser(current);
         if (!change.matches(current)) {
             throw new IllegalStateException("The profile no longer matches the saved change.");
         }
@@ -115,11 +114,11 @@ public class AccountSettingsService {
     }
 
     /**
-     * Limits profile editing to signed-in customers and sellers.
+     * Requires a signed-in account before editing a profile.
      */
-    private void requireEditableRole(User user) {
-        if (user == null || (user.getRole() != Role.CUSTOMER && user.getRole() != Role.SELLER)) {
-            throw new IllegalArgumentException("Only customers and sellers can edit their profile.");
+    private void requireSignedInUser(User user) {
+        if (user == null) {
+            throw new IllegalArgumentException("A signed-in user is required to edit profile settings.");
         }
     }
 }
