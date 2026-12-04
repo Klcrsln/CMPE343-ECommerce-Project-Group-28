@@ -1,5 +1,7 @@
 package model;
 
+import util.ConsoleUI;
+
 import java.math.BigDecimal;
 
 /**
@@ -53,17 +55,30 @@ public class PriceQuote {
     /** @return amount to pay */
     public BigDecimal getTotal() { return total; }
 
-    /** Prints the breakdown as an aligned summary. */
+    /** Prints the breakdown as a website-style order summary card. */
     public void print() {
-        System.out.printf("Subtotal             : %10.2f TL%n", subtotal);
-        System.out.printf("VAT                  : %10.2f TL%n", vat);
+        int inner = 50;
+        System.out.println("  " + ConsoleUI.MUTED + "┌─ " + ConsoleUI.CYAN + ConsoleUI.BOLD
+                + "ORDER SUMMARY " + ConsoleUI.RESET + ConsoleUI.MUTED + "─".repeat(inner - 16) + "┐" + ConsoleUI.RESET);
+        printLine("Items Subtotal (excl. VAT)", String.format("%.2f TL", subtotal), ConsoleUI.RESET, inner);
+        printLine("Calculated VAT", String.format("%.2f TL", vat), ConsoleUI.RESET, inner);
         if (firstOrderDiscount.signum() > 0) {
-            System.out.printf("First order (-5%%)    : %10.2f TL%n", firstOrderDiscount.negate());
+            printLine("First-Order Gift (-5%)", String.format("-%.2f TL", firstOrderDiscount), ConsoleUI.GREEN, inner);
         }
         if (couponDiscount.signum() > 0) {
-            System.out.printf("Coupon discount      : %10.2f TL%n", couponDiscount.negate());
+            printLine("Coupon Discount", String.format("-%.2f TL", couponDiscount), ConsoleUI.GREEN, inner);
         }
-        System.out.printf("Shipping             : %10.2f TL%n", shippingFee);
-        System.out.printf("TOTAL (COD)          : %10.2f TL%n", total);
+        String shipText = shippingFee.signum() == 0 ? "FREE" : String.format("%.2f TL", shippingFee);
+        String shipColor = shippingFee.signum() == 0 ? ConsoleUI.GREEN + ConsoleUI.BOLD : ConsoleUI.RESET;
+        printLine("Shipping & Handling", shipText, shipColor, inner);
+        System.out.println("  " + ConsoleUI.MUTED + "├" + "─".repeat(inner) + "┤" + ConsoleUI.RESET);
+        printLine(ConsoleUI.BOLD + "GRAND TOTAL (Cash on Delivery)" + ConsoleUI.RESET,
+                String.format("%.2f TL", total), ConsoleUI.BRAND + ConsoleUI.BOLD, inner);
+        System.out.println("  " + ConsoleUI.MUTED + "└" + "─".repeat(inner) + "┘" + ConsoleUI.RESET);
+    }
+
+    private static void printLine(String label, String value, String valueColor, int inner) {
+        String row = ConsoleUI.splitRow("  " + label, valueColor + value + ConsoleUI.RESET + "  ", inner);
+        System.out.println("  " + ConsoleUI.MUTED + "│" + ConsoleUI.RESET + row + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
     }
 }
