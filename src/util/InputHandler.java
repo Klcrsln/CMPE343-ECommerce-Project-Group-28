@@ -5,7 +5,7 @@ import java.util.Locale;
 import java.util.Scanner;
 
 /**
- * Utility class for safe, validated console input reading.
+ * Utility class for safe, validated and styled console input reading.
  */
 public final class InputHandler {
 
@@ -22,6 +22,10 @@ public final class InputHandler {
         return scanner.nextLine().trim();
     }
 
+    private static void printPrompt(String message) {
+        System.out.print("  " + ConsoleUI.BRAND + ConsoleUI.BOLD + "❯ " + ConsoleUI.RESET + message);
+    }
+
     /**
      * Prompts the user and returns a trimmed line of text.
      *
@@ -29,7 +33,7 @@ public final class InputHandler {
      * @return trimmed user input
      */
     public static String readString(String message) {
-        System.out.print(message);
+        printPrompt(message);
         return nextLineSafely();
     }
 
@@ -41,13 +45,13 @@ public final class InputHandler {
      */
     public static int readInt(String message) {
         while (true) {
-            System.out.print(message);
+            printPrompt(message);
             String input = nextLineSafely();
 
             try {
                 return Integer.parseInt(input);
             } catch (NumberFormatException e) {
-                ConsoleUI.error("Invalid input! Please enter a valid integer.");
+                ConsoleUI.error("Invalid input! Please enter a valid number.");
             }
         }
     }
@@ -76,7 +80,7 @@ public final class InputHandler {
      */
     public static double readDouble(String message) {
         while (true) {
-            System.out.print(message);
+            printPrompt(message);
             String input = nextLineSafely().replace(',', '.');
 
             try {
@@ -86,7 +90,7 @@ public final class InputHandler {
                 }
             } catch (NumberFormatException ignored) {
             }
-            ConsoleUI.error("Invalid input! Please enter a valid decimal number.");
+            ConsoleUI.error("Invalid input! Please enter a valid decimal number (e.g. 149.90).");
         }
     }
 
@@ -99,13 +103,32 @@ public final class InputHandler {
     public static boolean readYesNo(String message) {
         while (true) {
             String answer = readString(message).toLowerCase(Locale.ROOT);
-            if (answer.equals("yes") || answer.equals("y")) {
+            if (answer.equals("yes") || answer.equals("y") || answer.equals("evet") || answer.equals("e")) {
                 return true;
             }
-            if (answer.equals("no") || answer.equals("n")) {
+            if (answer.equals("no") || answer.equals("n") || answer.equals("hayir") || answer.equals("hayır") || answer.equals("h")) {
                 return false;
             }
-            ConsoleUI.error("Please enter yes or no.");
+            ConsoleUI.error("Please enter 'y' (yes) or 'n' (no).");
         }
+    }
+
+    /**
+     * Pauses on a read-only page until the user presses Enter, keeping the website layout visible.
+     */
+    public static void waitForEnter() {
+        waitForEnter("Press [Enter] to return...");
+    }
+
+    /**
+     * Pauses until the user presses Enter with a custom footer prompt.
+     *
+     * @param label footer prompt message
+     */
+    public static void waitForEnter(String label) {
+        ConsoleUI.clearToast();
+        System.out.println();
+        System.out.print("  " + ConsoleUI.MUTED + "↵ " + label + " " + ConsoleUI.RESET);
+        nextLineSafely();
     }
 }

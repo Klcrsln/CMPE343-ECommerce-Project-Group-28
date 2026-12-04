@@ -7,11 +7,12 @@ import util.ConsoleUI;
 import util.InputHandler;
 
 import java.sql.SQLException;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Lets a seller add, update and delete only his or her own products.
+ * Seller Inventory Studio: lets an approved seller list, add, update and soft-delete only their own products.
  */
 final class SellerProductMenu {
 
@@ -21,21 +22,27 @@ final class SellerProductMenu {
     }
 
     /**
-     * Shows the product management menu.
+     * Shows the seller's product management workspace.
      *
      * @param seller signed-in seller
      */
     static void show(User seller) {
         while (true) {
             try {
-                ConsoleUI.title("MY PRODUCTS");
+                ConsoleUI.page("My Products Studio", "Home > Seller Center > My Products");
                 List<Product> own = productService.listOwn(seller.getUserId());
                 ProductMenu.printTable(own);
-                System.out.println();
-                ConsoleUI.menuOption(1, "Add product");
-                ConsoleUI.menuOption(2, "Update product");
-                ConsoleUI.menuOption(3, "Delete product");
-                ConsoleUI.menuOption(0, "Back");
+
+                ConsoleUI.menuGrid(
+                        "INVENTORY MANAGEMENT",
+                        Arrays.asList(
+                                "Add New Product Listing",
+                                "Update Existing Product",
+                                "Delete Product Listing"
+                        ),
+                        "Back to Seller Center"
+                );
+
                 switch (InputHandler.readInt("Choose an option: ")) {
                     case 1:
                         add(seller);
@@ -49,10 +56,11 @@ final class SellerProductMenu {
                     case 0:
                         return;
                     default:
-                        ConsoleUI.error("Invalid choice. Select an option shown above.");
+                        ConsoleUI.error("Invalid choice. Please select 1, 2, 3, or 0.");
                 }
             } catch (SQLException e) {
                 ConsoleUI.error("Database error: " + e.getMessage());
+                InputHandler.waitForEnter();
                 return;
             }
         }
@@ -60,45 +68,49 @@ final class SellerProductMenu {
 
     private static int chooseCategory() throws SQLException {
         Map<Integer, String> categories = productService.categories();
+        System.out.println();
         while (true) {
             for (Map.Entry<Integer, String> e : categories.entrySet()) {
-                System.out.println(e.getKey() + ". " + e.getValue());
+                ConsoleUI.menuOption(e.getKey(), e.getValue());
             }
-            int id = InputHandler.readInt("Category ID: ");
+            int id = InputHandler.readInt("Select Category ID: ");
             if (categories.containsKey(id)) {
                 return id;
             }
-            ConsoleUI.error("Choose one of the listed categories.");
+            ConsoleUI.error("Please choose one of the listed category IDs.");
         }
     }
 
     private static String readCondition() {
+        System.out.println();
+        ConsoleUI.menuOption(1, "NEW (Brand New)");
+        ConsoleUI.menuOption(2, "SECONDHAND (Pre-Owned)");
         while (true) {
-            int c = InputHandler.readInt("Condition (1 = NEW, 2 = SECONDHAND): ");
+            int c = InputHandler.readInt("Product Condition (1 or 2): ");
             if (c == 1) {
                 return "NEW";
             }
             if (c == 2) {
                 return "SECONDHAND";
             }
-            ConsoleUI.error("Enter 1 or 2.");
+            ConsoleUI.error("Please enter 1 for NEW or 2 for SECONDHAND.");
         }
     }
 
     private static void add(User seller) throws SQLException {
-        System.out.println("Add a product (leave the name blank to cancel).");
-        String name = InputHandler.readString("Name: ");
+        ConsoleUI.section("New Product Listing  (Leave name blank to cancel)");
+        String name = InputHandler.readString("Product Name: ");
         if (name.isEmpty()) {
             return;
         }
         int category = chooseCategory();
-        double price = InputHandler.readDouble("Price in TL (without VAT, > 0): ");
+        double price = InputHandler.readDouble("Unit Price in TL (excl. VAT, > 0): ");
         String condition = readCondition();
-        double vat = InputHandler.readDouble("VAT rate % (0-100): ");
-        int stock = InputHandler.readInt("Stock quantity (>= 0): ");
+        double vat = InputHandler.readDouble("VAT Rate % (0–100): ");
+        int stock = InputHandler.readInt("Initial Stock Quantity (>= 0): ");
         try {
             int id = productService.add(seller.getUserId(), category, name, price, condition, vat, stock);
-            ConsoleUI.success("Product added with ID " + id + ".");
+            ConsoleUI.success("Published \"" + name + "\" with Product ID #" + id + "!");
         } catch (IllegalArgumentException e) {
             ConsoleUI.error(e.getMessage());
         }
@@ -111,22 +123,22 @@ final class SellerProductMenu {
         }
         Product current = findOwn(seller, id);
         if (current == null) {
-            ConsoleUI.error("You can only update your own products.");
+            ConsoleUI.error("You can only update your own active products.");
             return;
         }
-        System.out.println("Enter new values for " + current.getName() + ".");
+        ConsoleUI.section("Editing Product #" + id + " — " + current.getName());
         String name = InputHandler.readString("Name [" + current.getName() + "] (blank = keep): ");
         if (name.isEmpty()) {
             name = current.getName();
         }
         int category = chooseCategory();
-        double price = InputHandler.readDouble("Price in TL (> 0): ");
+        double price = InputHandler.readDouble("Price in TL [current: " + current.getPrice() + "] (> 0): ");
         String condition = readCondition();
-        double vat = InputHandler.readDouble("VAT rate % (0-100): ");
-        int stock = InputHandler.readInt("Stock quantity (>= 0): ");
+        double vat = InputHandler.readDouble("VAT Rate % [current: " + current.getVatRate() + "] (0–100): ");
+        int stock = InputHandler.readInt("Stock Quantity [current: " + current.getStock() + "] (>= 0): ");
         try {
             if (productService.update(seller.getUserId(), id, category, name, price, condition, vat, stock)) {
-                ConsoleUI.success("Product updated.");
+                ConsoleUI.success("Product #" + id + " (\"" + name + "\") updated successfully.");
             } else {
                 ConsoleUI.error("Product could not be updated.");
             }
@@ -145,9 +157,9 @@ final class SellerProductMenu {
             ConsoleUI.error("You can only delete your own products.");
             return;
         }
-        if (InputHandler.readYesNo("Delete \"" + current.getName() + "\"? (yes/no): ")) {
+        if (InputHandler.readYesNo("Remove \"" + current.getName() + "\" from storefront? (y/n): ")) {
             if (productService.delete(seller.getUserId(), id)) {
-                ConsoleUI.success("Product deleted.");
+                ConsoleUI.success("Product #" + id + " removed from storefront.");
             } else {
                 ConsoleUI.error("Product could not be deleted.");
             }

@@ -1,0 +1,292 @@
+package util;
+
+import model.Coupon;
+
+import java.util.List;
+
+import static util.ConsoleUI.*;
+
+/**
+ * Flicker-free terminal animations for HepsiTrend: storefront splash screen,
+ * checkout progress stepper, 5-card Lucky Coupon Wheel carousel and sign-off screen.
+ */
+public final class ConsoleAnimations {
+
+    private static final String[] LOGO = {
+            "██   ██ ███████ ██████  ███████ ██ ████████ ██████  ███████ ███   ██ ██████ ",
+            "██   ██ ██      ██   ██ ██      ██    ██    ██   ██ ██      ████  ██ ██   ██",
+            "███████ █████   ██████  ███████ ██    ██    ██████  █████   ██ ██ ██ ██   ██",
+            "██   ██ ██      ██           ██ ██    ██    ██   ██ ██      ██  ████ ██   ██",
+            "██   ██ ███████ ██      ███████ ██    ██    ██   ██ ███████ ██   ███ ██████ "
+    };
+
+    private ConsoleAnimations() {
+    }
+
+    /**
+     * Plays a flicker-free storefront launch splash animation with a golden shimmer sweep
+     * across the brand logo and a multi-stage initialization progress bar.
+     */
+    public static void playStartup() {
+        int inner = 96;
+        int totalCols = LOGO[0].length();
+        clearScreen();
+        hideCursor();
+        try {
+            for (int step = 6; step <= totalCols + 14; step += 5) {
+                cursorHome();
+                int visible = Math.min(step, totalCols);
+                int shimmerCenter = step - 6;
+                drawSplashFrame(inner, visible, shimmerCenter, "Initializing storefront...",
+                        Math.min(60, step * 60 / (totalCols + 14)));
+                pause(32);
+            }
+            String[] stages = {
+                    "Connecting to MySQL database...",
+                    "Loading catalogue, deals & coupon wheel...",
+                    "Storefront ready — Welcome to HepsiTrend!"
+            };
+            int[] percents = {75, 92, 100};
+            for (int i = 0; i < stages.length; i++) {
+                cursorHome();
+                drawSplashFrame(inner, totalCols, -100, stages[i], percents[i]);
+                pause(i == stages.length - 1 ? 320 : 160);
+            }
+        } finally {
+            showCursor();
+        }
+    }
+
+    private static void drawSplashFrame(int inner, int visibleCols, int shimmerCenter, String status, int pct) {
+        String padLeft = "              ";
+        String heavy = "═".repeat(inner);
+        System.out.println();
+        System.out.println(padLeft + BRAND + "╔" + heavy + "╗" + RESET);
+        System.out.println(padLeft + BRAND + "║" + RESET
+                + splitRow("  " + BRAND + BOLD + "● ● ●" + RESET + MUTED + "   https://hepsitrend.store" + RESET,
+                GREEN + "● Secure Storefront  " + RESET, inner)
+                + BRAND + "║" + RESET);
+        System.out.println(padLeft + BRAND + "╠" + "─".repeat(inner) + "╣" + RESET);
+        System.out.println(padLeft + BRAND + "║" + RESET + " ".repeat(inner) + BRAND + "║" + RESET);
+
+        int logoPad = (inner - LOGO[0].length()) / 2;
+        for (String logoLine : LOGO) {
+            StringBuilder colored = new StringBuilder();
+            int limit = Math.min(visibleCols, logoLine.length());
+            for (int c = 0; c < limit; c++) {
+                char ch = logoLine.charAt(c);
+                if (ch == ' ') {
+                    colored.append(' ');
+                } else if (Math.abs(c - shimmerCenter) <= 4) {
+                    colored.append(YELLOW).append(BOLD).append(ch).append(RESET);
+                } else {
+                    colored.append(BRAND).append(BOLD).append(ch).append(RESET);
+                }
+            }
+            String paddedLogo = " ".repeat(logoPad) + colored + " ".repeat(Math.max(0, inner - logoPad - limit));
+            System.out.println(padLeft + BRAND + "║" + RESET + paddedLogo + BRAND + "║" + RESET);
+        }
+
+        System.out.println(padLeft + BRAND + "║" + RESET + " ".repeat(inner) + BRAND + "║" + RESET);
+        System.out.println(padLeft + BRAND + "║" + RESET
+                + center(CYAN + BOLD + "✦  SHOP  •  SAVE  •  SPIN THE WHEEL  •  CASH ON DELIVERY  ✦" + RESET, inner)
+                + BRAND + "║" + RESET);
+        System.out.println(padLeft + BRAND + "║" + RESET + " ".repeat(inner) + BRAND + "║" + RESET);
+
+        int barWidth = 44;
+        int filled = barWidth * pct / 100;
+        String bar = (pct == 100 ? GREEN : BRAND) + "█".repeat(filled)
+                + MUTED + "░".repeat(barWidth - filled) + RESET
+                + "  " + BOLD + String.format("%3d%%", pct) + RESET;
+        System.out.println(padLeft + BRAND + "║" + RESET + center(bar, inner) + BRAND + "║" + RESET);
+        System.out.println(padLeft + BRAND + "║" + RESET + center(MUTED + status + RESET, inner) + BRAND + "║" + RESET);
+        System.out.println(padLeft + BRAND + "║" + RESET + " ".repeat(inner) + BRAND + "║" + RESET);
+        System.out.println(padLeft + BRAND + "╚" + heavy + "╝" + RESET);
+        System.out.flush();
+    }
+
+    /**
+     * Plays a 3-stage e-commerce order checkout stepper animation before displaying the receipt.
+     */
+    public static void playOrderProcessing() {
+        String[] steps = {"Verifying Stock", "Applying Discounts", "Confirming COD Order"};
+        String[] spinners = {"◐", "◓", "◑", "◒"};
+        System.out.println();
+        hideCursor();
+        try {
+            for (int stage = 0; stage < steps.length; stage++) {
+                for (int tick = 0; tick < 4; tick++) {
+                    StringBuilder line = new StringBuilder("\r  ");
+                    for (int s = 0; s < steps.length; s++) {
+                        if (s > 0) {
+                            line.append(MUTED).append("  ───▶  ").append(RESET);
+                        }
+                        if (s < stage) {
+                            line.append(GREEN).append(BOLD).append("[✓] ").append(steps[s]).append(RESET);
+                        } else if (s == stage) {
+                            line.append(BRAND).append(BOLD).append("[").append(spinners[tick]).append("] ")
+                                    .append(steps[s]).append(RESET);
+                        } else {
+                            line.append(MUTED).append("[ ] ").append(steps[s]).append(RESET);
+                        }
+                    }
+                    System.out.print(fit(line.toString(), PAGE_WIDTH));
+                    System.out.flush();
+                    pause(65);
+                }
+            }
+            StringBuilder done = new StringBuilder("\r  ");
+            for (int s = 0; s < steps.length; s++) {
+                if (s > 0) {
+                    done.append(GREEN).append("  ───▶  ").append(RESET);
+                }
+                done.append(GREEN).append(BOLD).append("[✓] ").append(steps[s]).append(RESET);
+            }
+            System.out.println(fit(done.toString(), PAGE_WIDTH));
+            pause(180);
+        } finally {
+            showCursor();
+        }
+    }
+
+    /**
+     * Animates the Lucky Coupon Wheel as a 5-card sliding carousel with smooth cubic deceleration.
+     *
+     * @param prizes wheel coupons in wheel order
+     * @param winnerIndex index of the winning prize
+     */
+    public static void playWheel(List<Coupon> prizes, int winnerIndex) {
+        if (prizes == null || prizes.isEmpty()) {
+            return;
+        }
+        int n = prizes.size();
+        int totalSteps = Math.max(n * 4, 20) + winnerIndex;
+        int startIndex = (winnerIndex - totalSteps % n + n * 10) % n;
+
+        System.out.println();
+        hideCursor();
+        boolean firstFrame = true;
+        try {
+            for (int step = 0; step <= totalSteps; step++) {
+                int centerIdx = (startIndex + step) % n;
+                boolean finished = (step == totalSteps);
+                if (!firstFrame) {
+                    System.out.print("\u001B[9A");
+                }
+                firstFrame = false;
+                drawWheelCarousel(prizes, centerIdx, finished);
+
+                double progress = (double) step / totalSteps;
+                int delay = (int) (38 + Math.pow(progress, 3.2) * 290);
+                pause(finished ? 350 : delay);
+            }
+        } finally {
+            showCursor();
+        }
+    }
+
+    private static void drawWheelCarousel(List<Coupon> prizes, int centerIdx, boolean finished) {
+        int n = prizes.size();
+        int inner = 104;
+        String borderCol = finished ? GREEN : BRAND;
+        String pointerColor = finished ? GREEN + BOLD : YELLOW + BOLD;
+
+        Coupon cM2 = prizes.get((centerIdx - 2 + n * 4) % n);
+        Coupon cM1 = prizes.get((centerIdx - 1 + n * 4) % n);
+        Coupon c0 = prizes.get(centerIdx);
+        Coupon cP1 = prizes.get((centerIdx + 1) % n);
+        Coupon cP2 = prizes.get((centerIdx + 2) % n);
+
+        String titleText = finished ? "✦  CONGRATULATIONS — WINNER LOCKED!  ✦" : "✦  SPINNING HEPSITREND LUCKY WHEEL...  ✦";
+
+        System.out.println("  " + borderCol + "╔" + "═".repeat(inner) + "╗" + RESET);
+        System.out.println("  " + borderCol + "║" + RESET + center(borderCol + BOLD + titleText + RESET, inner) + borderCol + "║" + RESET);
+        System.out.println("  " + borderCol + "║" + RESET + center(pointerColor + "▼▼▼" + RESET, inner) + borderCol + "║" + RESET);
+
+        String topCards = "     "
+                + MUTED + "┌──────────────┐  ┌──────────────┐  " + RESET
+                + pointerColor + "╔════════════════════╗" + RESET
+                + MUTED + "  ┌──────────────┐  ┌──────────────┐" + RESET + "     ";
+        String codeRow = "     "
+                + MUTED + "│" + center(cM2.getCode(), 14) + "│  │" + center(cM1.getCode(), 14) + "│  " + RESET
+                + pointerColor + "║" + RESET + center((finished ? GREEN : BRAND) + BOLD + "★ " + c0.getCode() + " ★" + RESET, 20) + pointerColor + "║" + RESET
+                + MUTED + "  │" + center(cP1.getCode(), 14) + "│  │" + center(cP2.getCode(), 14) + "│" + RESET + "     ";
+        String discRow = "     "
+                + MUTED + "│" + center(cM2.getDiscountLabel() + " OFF", 14) + "│  │" + center(cM1.getDiscountLabel() + " OFF", 14) + "│  " + RESET
+                + pointerColor + "║" + RESET + center(GREEN + BOLD + c0.getDiscountLabel() + " OFF" + RESET, 20) + pointerColor + "║" + RESET
+                + MUTED + "  │" + center(cP1.getDiscountLabel() + " OFF", 14) + "│  │" + center(cP2.getDiscountLabel() + " OFF", 14) + "│" + RESET + "     ";
+        String botCards = "     "
+                + MUTED + "└──────────────┘  └──────────────┘  " + RESET
+                + pointerColor + "╚════════════════════╝" + RESET
+                + MUTED + "  └──────────────┘  └──────────────┘" + RESET + "     ";
+
+        System.out.println("  " + borderCol + "║" + RESET + fit(topCards, inner) + borderCol + "║" + RESET);
+        System.out.println("  " + borderCol + "║" + RESET + fit(codeRow, inner) + borderCol + "║" + RESET);
+        System.out.println("  " + borderCol + "║" + RESET + fit(discRow, inner) + borderCol + "║" + RESET);
+        System.out.println("  " + borderCol + "║" + RESET + fit(botCards, inner) + borderCol + "║" + RESET);
+        System.out.println("  " + borderCol + "║" + RESET + center(pointerColor + "▲▲▲" + RESET, inner) + borderCol + "║" + RESET);
+        System.out.println("  " + borderCol + "╚" + "═".repeat(inner) + "╝" + RESET);
+        System.out.flush();
+    }
+
+    /**
+     * Plays the storefront sign-off animation when exiting the application.
+     */
+    public static void playShutdown() {
+        clearScreen();
+        int inner = 76;
+        String pad = "                      ";
+        hideCursor();
+        try {
+            for (int i = 0; i <= 24; i++) {
+                cursorHome();
+                System.out.println("\n\n");
+                System.out.println(pad + BRAND + "╔" + "═".repeat(inner) + "╗" + RESET);
+                System.out.println(pad + BRAND + "║" + RESET + " ".repeat(inner) + BRAND + "║" + RESET);
+                System.out.println(pad + BRAND + "║" + RESET
+                        + center(BRAND + BOLD + "✦  THANK YOU FOR VISITING HEPSITREND  ✦" + RESET, inner)
+                        + BRAND + "║" + RESET);
+                System.out.println(pad + BRAND + "║" + RESET
+                        + center(MUTED + "Closing secure storefront session..." + RESET, inner)
+                        + BRAND + "║" + RESET);
+                System.out.println(pad + BRAND + "║" + RESET + " ".repeat(inner) + BRAND + "║" + RESET);
+                String bar = GREEN + "█".repeat(i) + MUTED + "░".repeat(24 - i) + RESET
+                        + "  " + BOLD + (i * 100 / 24) + "%" + RESET;
+                System.out.println(pad + BRAND + "║" + RESET + center(bar, inner) + BRAND + "║" + RESET);
+                System.out.println(pad + BRAND + "║" + RESET + " ".repeat(inner) + BRAND + "║" + RESET);
+                System.out.println(pad + BRAND + "║" + RESET
+                        + center(CYAN + "See you again soon at https://hepsitrend.store!" + RESET, inner)
+                        + BRAND + "║" + RESET);
+                System.out.println(pad + BRAND + "║" + RESET + " ".repeat(inner) + BRAND + "║" + RESET);
+                System.out.println(pad + BRAND + "╚" + "═".repeat(inner) + "╝" + RESET);
+                System.out.flush();
+                pause(28);
+            }
+            System.out.println();
+        } finally {
+            showCursor();
+        }
+    }
+
+    private static void cursorHome() {
+        System.out.print("\u001B[H");
+    }
+
+    private static void hideCursor() {
+        System.out.print("\u001B[?25l");
+        System.out.flush();
+    }
+
+    private static void showCursor() {
+        System.out.print("\u001B[?25h");
+        System.out.flush();
+    }
+
+    private static void pause(int millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+}

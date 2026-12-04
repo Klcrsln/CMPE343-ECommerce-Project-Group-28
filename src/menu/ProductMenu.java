@@ -8,14 +8,17 @@ import util.ConsoleUI;
 import util.InputHandler;
 
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Product catalogue for customers: search, sort, filter, add to cart and rate purchased products.
+ * Storefront product catalogue: search bar, category filter, sorting, pagination, cart addition and product ratings.
  */
 final class ProductMenu {
 
+    private static final int PAGE_SIZE = 12;
     private static final ProductService productService = new ProductService();
     private static final CartService cartService = new CartService();
 
@@ -23,52 +26,101 @@ final class ProductMenu {
     }
 
     /**
-     * Prints a list of products as an aligned, readable table.
+     * Prints a full list of products as a website-style data table (used by seller and admin views).
      *
      * @param products products to show
      */
     static void printTable(List<Product> products) {
-        String divider = "─".repeat(122);
-        System.out.println(ConsoleUI.CYAN + divider + ConsoleUI.RESET);
-        System.out.println(ConsoleUI.CYAN + ConsoleUI.BOLD
-                + ConsoleUI.fit("ID", 4) + " │ "
-                + ConsoleUI.fit("Name", 27) + " │ "
-                + ConsoleUI.fit("Category", 21) + " │ "
-                + ConsoleUI.fit("Cond.", 10) + " │ "
-                + ConsoleUI.fit("Price", 11) + " │ "
-                + ConsoleUI.fit("VAT", 4) + " │ "
-                + ConsoleUI.fit("Rating", 9) + " │ "
-                + ConsoleUI.fit("Stock", 5) + " │ "
-                + "Seller"
-                + ConsoleUI.RESET);
-        System.out.println(ConsoleUI.CYAN + divider + ConsoleUI.RESET);
+        printTableSlice(products, 0, products.size(), 1, 1);
+    }
 
-        if (products.isEmpty()) {
-            System.out.println("  No products found.");
+    private static void printTableSlice(List<Product> allProducts, int fromIdx, int toIdx, int currentPage, int totalPages) {
+        int inner = ConsoleUI.PAGE_WIDTH - 2;
+        String topBorder = ConsoleUI.MUTED + "┌" + "─".repeat(inner) + "┐" + ConsoleUI.RESET;
+        String midBorder = ConsoleUI.MUTED + "├" + "─".repeat(inner) + "┤" + ConsoleUI.RESET;
+        String botBorder = ConsoleUI.MUTED + "└" + "─".repeat(inner) + "┘" + ConsoleUI.RESET;
+
+        System.out.println(topBorder);
+        String header = " "
+                + ConsoleUI.fit("ID", 4) + " │ "
+                + ConsoleUI.fit("Product Name", 28) + " │ "
+                + ConsoleUI.fit("Category", 21) + " │ "
+                + ConsoleUI.fit("Condition", 10) + " │ "
+                + ConsoleUI.fitRight("Price", 11) + " │ "
+                + ConsoleUI.fit("VAT", 4) + " │ "
+                + ConsoleUI.fit("Rating", 13) + " │ "
+                + ConsoleUI.fit("Stock", 7) + " │ "
+                + ConsoleUI.fit("Seller", 9);
+        System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
+                + ConsoleUI.CYAN + ConsoleUI.BOLD + ConsoleUI.fit(header, inner) + ConsoleUI.RESET
+                + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
+        System.out.println(midBorder);
+
+        if (allProducts.isEmpty()) {
+            System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
+                    + ConsoleUI.center(ConsoleUI.YELLOW + "No matching products found. Try clearing your filters." + ConsoleUI.RESET, inner)
+                    + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
         } else {
-            for (Product p : products) {
-                String rating = p.getRatingCount() == 0 ? "-" : p.getRatingAvg() + " (" + p.getRatingCount() + ")";
-                String stockText = ConsoleUI.fit(String.valueOf(p.getStock()), 5);
-                if (p.getStock() == 0) {
-                    stockText = ConsoleUI.RED + stockText + ConsoleUI.RESET;
+            for (int i = fromIdx; i < toIdx; i++) {
+                Product p = allProducts.get(i);
+                String idCell = ConsoleUI.BRAND + ConsoleUI.BOLD + ConsoleUI.fit("#" + p.getProductId(), 4) + ConsoleUI.RESET;
+                String rawName = p.getName() + (p.isActive() ? "" : " [DELETED]");
+                String nameCell = p.isActive()
+                        ? ConsoleUI.BOLD + ConsoleUI.fit(rawName, 28) + ConsoleUI.RESET
+                        : ConsoleUI.RED + ConsoleUI.fit(rawName, 28) + ConsoleUI.RESET;
+                String catCell = ConsoleUI.fit(p.getCategoryName(), 21);
+                String condBadge = "NEW".equalsIgnoreCase(p.getCondition())
+                        ? ConsoleUI.CYAN + ConsoleUI.fit("NEW", 10) + ConsoleUI.RESET
+                        : ConsoleUI.YELLOW + ConsoleUI.fit("2ND HAND", 10) + ConsoleUI.RESET;
+                String priceCell = ConsoleUI.GREEN + ConsoleUI.BOLD
+                        + ConsoleUI.fitRight(String.format("%.2f TL", p.getPrice()), 11) + ConsoleUI.RESET;
+                String vatCell = ConsoleUI.MUTED
+                        + ConsoleUI.fit("%" + p.getVatRate().stripTrailingZeros().toPlainString(), 4) + ConsoleUI.RESET;
+                String ratingCell = ConsoleUI.stars(p.getRatingAvg(), p.getRatingCount());
+
+                String stockCell;
+                if (p.getStock() <= 0) {
+                    stockCell = ConsoleUI.RED + ConsoleUI.BOLD + ConsoleUI.fit("OUT", 7) + ConsoleUI.RESET;
+                } else if (p.getStock() <= 3) {
+                    stockCell = ConsoleUI.YELLOW + ConsoleUI.BOLD + ConsoleUI.fit("Low:" + p.getStock(), 7) + ConsoleUI.RESET;
+                } else {
+                    stockCell = ConsoleUI.GREEN + ConsoleUI.fit(p.getStock() + " pcs", 7) + ConsoleUI.RESET;
                 }
-                System.out.println(ConsoleUI.YELLOW + ConsoleUI.fit(String.valueOf(p.getProductId()), 4) + ConsoleUI.RESET + " │ "
-                        + ConsoleUI.fit(p.getName() + (p.isActive() ? "" : " [DELETED]"), 27) + " │ "
-                        + ConsoleUI.fit(p.getCategoryName(), 21) + " │ "
-                        + ConsoleUI.fit(p.getCondition(), 10) + " │ "
-                        + ConsoleUI.GREEN + ConsoleUI.fit(String.format("%.2f TL", p.getPrice()), 11) + ConsoleUI.RESET + " │ "
-                        + ConsoleUI.fit("%" + p.getVatRate().stripTrailingZeros().toPlainString(), 4) + " │ "
-                        + ConsoleUI.fit(rating, 9) + " │ "
-                        + stockText + " │ "
-                        + p.getSellerName());
+
+                String sellerCell = ConsoleUI.fit(p.getSellerName(), 9);
+
+                String row = " " + idCell
+                        + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + nameCell
+                        + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + catCell
+                        + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + condBadge
+                        + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + priceCell
+                        + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + vatCell
+                        + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + ratingCell
+                        + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + stockCell
+                        + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + sellerCell;
+                System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
+                        + ConsoleUI.fit(row, inner)
+                        + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
             }
         }
-        System.out.println(ConsoleUI.CYAN + divider + ConsoleUI.RESET);
-        System.out.println("  Total: " + products.size() + " product(s).");
+
+        System.out.println(midBorder);
+        String countInfo = allProducts.isEmpty()
+                ? "  Showing 0 products"
+                : String.format("  Showing %d–%d of %d product(s)", fromIdx + 1, toIdx, allProducts.size());
+        String pageInfo = totalPages > 1
+                ? ConsoleUI.BRAND + ConsoleUI.BOLD + "« [8] Prev" + ConsoleUI.RESET
+                + ConsoleUI.MUTED + "   Page " + currentPage + " / " + totalPages + "   " + ConsoleUI.RESET
+                + ConsoleUI.BRAND + ConsoleUI.BOLD + "Next [7] »  " + ConsoleUI.RESET
+                : ConsoleUI.MUTED + "Page 1 / 1  " + ConsoleUI.RESET;
+        System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
+                + ConsoleUI.splitRow(countInfo, pageInfo, inner)
+                + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
+        System.out.println(botBorder);
     }
 
     /**
-     * Runs the browse/search/sort menu until the user goes back.
+     * Runs the interactive storefront product catalogue with filtering, sorting and pagination.
      *
      * @param user signed-in user
      */
@@ -77,63 +129,86 @@ final class ProductMenu {
         String sortField = "name";
         boolean ascending = true;
         Integer categoryId = null;
+        int currentPage = 1;
 
         while (true) {
             try {
-                ConsoleUI.title("PRODUCTS");
+                ConsoleUI.page("Product Catalogue", "Home > Storefront > Products");
                 List<Product> products = productService.browse(term, sortField, ascending, categoryId);
-                String catLabel = categoryId == null ? "All" : productService.categories().get(categoryId);
-                String searchLabel = term.isEmpty() ? "All" : "\"" + term + "\"";
-                System.out.println(ConsoleUI.YELLOW + "  Filter:" + ConsoleUI.RESET
-                        + " Search: " + searchLabel
-                        + "  |  Category: " + catLabel
-                        + "  |  Sort: " + sortField + " (" + (ascending ? "asc" : "desc") + ")");
-                printTable(products);
 
-                System.out.println();
-                ConsoleUI.menuOption(1, "Search by name");
-                ConsoleUI.menuOption(2, "Filter by category");
-                ConsoleUI.menuOption(3, "Sort products");
-                ConsoleUI.menuOption(4, "Clear filters");
-                ConsoleUI.menuOption(5, "Add product to cart");
-                ConsoleUI.menuOption(6, "Rate a purchased product");
-                ConsoleUI.menuOption(0, "Back");
+                int totalPages = Math.max(1, (products.size() + PAGE_SIZE - 1) / PAGE_SIZE);
+                if (currentPage > totalPages) {
+                    currentPage = totalPages;
+                }
+                int fromIdx = (currentPage - 1) * PAGE_SIZE;
+                int toIdx = Math.min(fromIdx + PAGE_SIZE, products.size());
 
-                switch (InputHandler.readInt("Choose an option: ")) {
+                String catLabel = categoryId == null ? "All Categories" : productService.categories().get(categoryId);
+                String searchLabel = term.isEmpty() ? "All Products" : "\"" + term + "\"";
+                String sortArrow = ascending ? "↑ Asc" : "↓ Desc";
+                renderFilterBar(searchLabel, catLabel, sortField + " (" + sortArrow + ")");
+
+                printTableSlice(products, fromIdx, toIdx, currentPage, totalPages);
+
+                List<String> actions = new ArrayList<>(Arrays.asList(
+                        "Search by Product Name",
+                        "Filter by Category",
+                        "Sort Products",
+                        "Reset All Filters",
+                        "Add Product to Cart",
+                        "Rate a Purchased Product"
+                ));
+                if (totalPages > 1) {
+                    actions.add("Next Page (" + currentPage + "/" + totalPages + ")");
+                    actions.add("Previous Page");
+                }
+                ConsoleUI.menuGrid("CATALOGUE TOOLBAR", actions, "Back to Dashboard");
+
+                int choice = InputHandler.readInt("Choose an option: ");
+                switch (choice) {
                     case 1:
-                        term = InputHandler.readString("Name contains (blank = all): ");
+                        term = InputHandler.readString("Search keyword (leave blank for all): ");
+                        currentPage = 1;
                         break;
                     case 2:
                         categoryId = chooseCategory();
+                        currentPage = 1;
                         break;
                     case 3:
-                        System.out.println();
-                        ConsoleUI.menuOption(1, "Name");
-                        ConsoleUI.menuOption(2, "Price");
-                        ConsoleUI.menuOption(3, "Rating");
-                        ConsoleUI.menuOption(4, "Stock");
-                        int f = InputHandler.readInt("Sort field: ");
-                        if (f < 1 || f > 4) {
-                            ConsoleUI.error("Choose 1-4.");
-                            break;
+                        String[] chosenSort = chooseSort(sortField, ascending);
+                        if (chosenSort != null) {
+                            sortField = chosenSort[0];
+                            ascending = Boolean.parseBoolean(chosenSort[1]);
+                            currentPage = 1;
                         }
-                        sortField = new String[]{"name", "price", "rating", "stock"}[f - 1];
-                        System.out.println();
-                        ConsoleUI.menuOption(1, "Ascending");
-                        ConsoleUI.menuOption(2, "Descending");
-                        ascending = InputHandler.readInt("Order: ") != 2;
                         break;
                     case 4:
                         term = "";
                         categoryId = null;
                         sortField = "name";
                         ascending = true;
+                        currentPage = 1;
+                        ConsoleUI.info("Filters cleared — showing all active products.");
                         break;
                     case 5:
                         addToCart(user);
                         break;
                     case 6:
                         rate(user);
+                        break;
+                    case 7:
+                        if (totalPages > 1) {
+                            currentPage = currentPage < totalPages ? currentPage + 1 : 1;
+                        } else {
+                            ConsoleUI.error("Invalid choice. Select an option shown above.");
+                        }
+                        break;
+                    case 8:
+                        if (totalPages > 1) {
+                            currentPage = currentPage > 1 ? currentPage - 1 : totalPages;
+                        } else {
+                            ConsoleUI.error("Invalid choice. Select an option shown above.");
+                        }
                         break;
                     case 0:
                         return;
@@ -142,9 +217,47 @@ final class ProductMenu {
                 }
             } catch (SQLException e) {
                 ConsoleUI.error("Database error: " + e.getMessage());
+                InputHandler.waitForEnter();
                 return;
             }
         }
+    }
+
+    private static void renderFilterBar(String search, String category, String sort) {
+        int inner = ConsoleUI.PAGE_WIDTH - 2;
+        String filters = "  " + ConsoleUI.MUTED + "Search:" + ConsoleUI.RESET + " " + ConsoleUI.BOLD + search + ConsoleUI.RESET
+                + ConsoleUI.MUTED + "   │   Category:" + ConsoleUI.RESET + " " + ConsoleUI.CYAN + category + ConsoleUI.RESET
+                + ConsoleUI.MUTED + "   │   Sort:" + ConsoleUI.RESET + " " + ConsoleUI.YELLOW + sort + ConsoleUI.RESET;
+        String tip = ConsoleUI.MUTED + "Tip: Enter any Product #ID in [5] to add directly  " + ConsoleUI.RESET;
+
+        System.out.println(ConsoleUI.MUTED + "┌" + "─".repeat(inner) + "┐" + ConsoleUI.RESET);
+        System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
+                + ConsoleUI.splitRow(filters, tip, inner)
+                + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
+        System.out.println(ConsoleUI.MUTED + "└" + "─".repeat(inner) + "┘" + ConsoleUI.RESET);
+    }
+
+    private static String[] chooseSort(String currentField, boolean currentAsc) {
+        System.out.println();
+        ConsoleUI.menuOption(1, "Name");
+        ConsoleUI.menuOption(2, "Price");
+        ConsoleUI.menuOption(3, "Rating");
+        ConsoleUI.menuOption(4, "Stock");
+        ConsoleUI.menuOption(0, "Cancel");
+        int f = InputHandler.readInt("Sort by field: ");
+        if (f == 0) {
+            return null;
+        }
+        if (f < 1 || f > 4) {
+            ConsoleUI.error("Please choose 1–4 (or 0 to cancel).");
+            return new String[]{currentField, String.valueOf(currentAsc)};
+        }
+        String field = new String[]{"name", "price", "rating", "stock"}[f - 1];
+        System.out.println();
+        ConsoleUI.menuOption(1, "Ascending (Low → High / A → Z)");
+        ConsoleUI.menuOption(2, "Descending (High → Low / Z → A)");
+        boolean asc = InputHandler.readInt("Sort direction: ") != 2;
+        return new String[]{field, String.valueOf(asc)};
     }
 
     private static Integer chooseCategory() throws SQLException {
@@ -153,44 +266,44 @@ final class ProductMenu {
         for (Map.Entry<Integer, String> e : categories.entrySet()) {
             ConsoleUI.menuOption(e.getKey(), e.getValue());
         }
-        ConsoleUI.menuOption(0, "All categories");
-        int id = InputHandler.readInt("Category ID: ");
+        ConsoleUI.menuOption(0, "All Categories");
+        int id = InputHandler.readInt("Select Category ID: ");
         if (id == 0) {
             return null;
         }
         if (!categories.containsKey(id)) {
-            ConsoleUI.error("Unknown category. Showing all.");
+            ConsoleUI.error("Unknown category ID. Showing all categories.");
             return null;
         }
         return id;
     }
 
     private static void addToCart(User user) {
-        int id = InputHandler.readInt("Product ID (0 to cancel): ");
+        int id = InputHandler.readInt("Product ID to add (0 to cancel): ");
         if (id == 0) {
             return;
         }
         int qty = InputHandler.readInt("Quantity: ");
         try {
             cartService.addToCart(user.getUserId(), id, qty);
-            ConsoleUI.success("Added to cart.");
+            ConsoleUI.success("Added " + qty + "x Product #" + id + " to your shopping cart!");
         } catch (Exception e) {
             ConsoleUI.error(e.getMessage());
         }
     }
 
     private static void rate(User user) {
-        int id = InputHandler.readInt("Product ID to rate (0 to cancel): ");
+        int id = InputHandler.readInt("Purchased Product ID to rate (0 to cancel): ");
         if (id == 0) {
             return;
         }
-        int score = InputHandler.readInt("Score (1-5): ");
-        String comment = InputHandler.readString("Comment (optional): ");
+        int score = InputHandler.readInt("Star Rating (1–5): ");
+        String comment = InputHandler.readString("Written Review (optional, press Enter to skip): ");
         try {
             if (productService.rate(user.getUserId(), id, score, comment)) {
-                ConsoleUI.success("Thank you! Your rating was saved.");
+                ConsoleUI.success("Thank you! Your " + score + "-star review has been published.");
             } else {
-                ConsoleUI.error("You can only rate products you have purchased.");
+                ConsoleUI.error("You can only review products that you have already purchased.");
             }
         } catch (IllegalArgumentException e) {
             ConsoleUI.error(e.getMessage());

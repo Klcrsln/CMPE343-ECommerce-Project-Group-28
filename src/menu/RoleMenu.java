@@ -1,5 +1,6 @@
 package menu;
 
+import model.Role;
 import model.SellerStatus;
 import model.User;
 import service.SellerApplicationService;
@@ -10,7 +11,7 @@ import java.sql.SQLException;
 import java.util.List;
 
 /**
- * Displays the authenticated user's role menu using polymorphic User behavior.
+ * Displays the authenticated user's dashboard hub using polymorphic {@link User} behavior.
  */
 public final class RoleMenu {
 
@@ -20,7 +21,7 @@ public final class RoleMenu {
     }
 
     /**
-     * Displays the menu for the authenticated user's role until logout is selected.
+     * Displays the dashboard for the authenticated user's role until sign-out is selected.
      *
      * @param user authenticated account
      */
@@ -35,20 +36,20 @@ public final class RoleMenu {
         boolean loggedIn = true;
         while (loggedIn) {
             List<String> options = user.getMenuOptions();
-            ConsoleUI.title(user.getMenuTitle());
-            for (int i = 0; i < options.size(); i++) {
-                ConsoleUI.menuOption(i + 1, options.get(i));
-            }
-            ConsoleUI.menuOption(0, "Log out");
+            String hubName = hubLabel(user.getRole());
+            ConsoleUI.page(user.getMenuTitle(), "Home > " + hubName);
+            renderAccountSummaryStrip(user);
+
+            ConsoleUI.menuGrid(user.getMenuTitle() + " — QUICK NAVIGATION", options, "Sign Out");
 
             int choice = InputHandler.readInt("Choose an option: ");
             if (choice == 0) {
                 loggedIn = false;
-                System.out.println("You have been logged out.");
+                ConsoleUI.info("You have signed out of your account.");
                 continue;
             }
             if (choice < 0 || choice > options.size()) {
-                ConsoleUI.error("Invalid choice. Select an option shown above.");
+                ConsoleUI.error("Invalid choice. Please select an option between 0 and " + options.size() + ".");
                 continue;
             }
 
@@ -101,31 +102,85 @@ public final class RoleMenu {
         ConsoleUI.setCurrentUser(null);
     }
 
+    private static void renderAccountSummaryStrip(User user) {
+        int inner = ConsoleUI.PAGE_WIDTH - 2;
+        String left = "  Account: " + ConsoleUI.BOLD + user.getFullName() + ConsoleUI.RESET
+                + ConsoleUI.MUTED + " (@" + user.getUsername() + " • " + user.getEmail() + ")" + ConsoleUI.RESET;
+
+        String right;
+        if (user.getRole() == Role.CUSTOMER && user.getSellerStatus() != SellerStatus.NONE) {
+            String stCol = user.getSellerStatus() == SellerStatus.PENDING ? ConsoleUI.YELLOW : ConsoleUI.RED;
+            right = "Seller Application: " + stCol + ConsoleUI.BOLD + user.getSellerStatus() + ConsoleUI.RESET + "  ";
+        } else if (user.getRole() == Role.SELLER) {
+            right = ConsoleUI.MAGENTA + "★ Verified Marketplace Seller  " + ConsoleUI.RESET;
+        } else if (user.getRole() == Role.ADMIN) {
+            right = ConsoleUI.RED + "✦ System Administrator Access  " + ConsoleUI.RESET;
+        } else {
+            right = ConsoleUI.GREEN + "✦ Free Shipping Over 500 TL  " + ConsoleUI.RESET;
+        }
+
+        System.out.println(ConsoleUI.MUTED + "┌" + "─".repeat(inner) + "┐" + ConsoleUI.RESET);
+        System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
+                + ConsoleUI.splitRow(left, right, inner)
+                + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
+        System.out.println(ConsoleUI.MUTED + "└" + "─".repeat(inner) + "┘" + ConsoleUI.RESET);
+    }
+
+    private static String hubLabel(Role role) {
+        if (role == Role.ADMIN) {
+            return "Admin Panel";
+        }
+        if (role == Role.SELLER) {
+            return "Seller Center";
+        }
+        return "Storefront";
+    }
+
     /**
      * Displays the customer's current seller application status and offers to apply when eligible.
      */
     private static void showSellerApplication(User user) {
         try {
             User customer = sellerApplicationService.loadCustomer(user);
+            user.setSellerStatus(customer.getSellerStatus());
             SellerStatus status = customer.getSellerStatus();
-            ConsoleUI.title("SELLER APPLICATION");
-            System.out.println("Seller application status: " + status);
+
+            ConsoleUI.page("Seller Partnership", "Home > Storefront > Seller Application");
+            int inner = ConsoleUI.PAGE_WIDTH - 2;
+            String badgeColor = status == SellerStatus.PENDING ? ConsoleUI.YELLOW
+                    : (status == SellerStatus.REJECTED ? ConsoleUI.RED : ConsoleUI.CYAN);
+
+            System.out.println(ConsoleUI.MUTED + "┌─ " + ConsoleUI.CYAN + ConsoleUI.BOLD
+                    + "SELL ON HEPSITREND " + ConsoleUI.RESET + ConsoleUI.MUTED + "─".repeat(inner - 21) + "┐" + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
+                    + ConsoleUI.fit("  Current Application Status : " + badgeColor + ConsoleUI.BOLD + "[" + status + "]" + ConsoleUI.RESET, inner)
+                    + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
+                    + ConsoleUI.fit("  Benefits                   : List NEW or SECONDHAND products, track live sales & revenue metrics.", inner)
+                    + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.MUTED + "└" + "─".repeat(inner) + "┘" + ConsoleUI.RESET);
+            System.out.println();
+
             if (status == SellerStatus.PENDING) {
-                System.out.println("Your application is awaiting admin review.");
+                ConsoleUI.info("Your seller application is currently under review by an administrator.");
+                InputHandler.waitForEnter();
                 return;
             }
 
-            if (InputHandler.readYesNo("Apply to become a seller? (yes/no): ")) {
+            if (InputHandler.readYesNo("Submit an application to become a verified seller? (y/n): ")) {
                 if (sellerApplicationService.submit(customer)) {
-                    ConsoleUI.success("Application submitted. Your status is now PENDING.");
+                    user.setSellerStatus(SellerStatus.PENDING);
+                    ConsoleUI.success("Application submitted! Your status is now PENDING admin review.");
                 } else {
-                    ConsoleUI.error("Your account or application status has changed. Reopen this menu to check it.");
+                    ConsoleUI.error("Your account or application status changed. Please reopen this page to check.");
                 }
             }
         } catch (IllegalStateException e) {
             ConsoleUI.error(e.getMessage());
+            InputHandler.waitForEnter();
         } catch (SQLException e) {
-            ConsoleUI.error("Could not process the seller application because of a database error.");
+            ConsoleUI.error("Could not process the seller application due to a database error.");
+            InputHandler.waitForEnter();
         }
     }
 }
