@@ -58,7 +58,10 @@ public final class RoleMenu {
             } else if (adminMenu) {
                 System.out.println("2. Review Seller Applications");
             }
-            if (!adminMenu) {
+            if (adminMenu) {
+                System.out.println("3. Undo My Last Admin Action");
+                System.out.println("4. View All Users");
+            } else {
                 System.out.println("3. Account Settings");
             }
             System.out.println("0. Log out");
@@ -79,9 +82,16 @@ public final class RoleMenu {
                     break;
                 case 3:
                     if (adminMenu) {
-                        System.out.println("Invalid choice. Select an option shown above.");
+                        ReportMenu.undoAdminAction(user);
                     } else {
                         user = accountSettingsMenu.show(user);
+                    }
+                    break;
+                case 4:
+                    if (adminMenu) {
+                        ReportMenu.listUsers();
+                    } else {
+                        System.out.println("Invalid choice. Select an option shown above.");
                     }
                     break;
                 case 0:
