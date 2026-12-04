@@ -38,6 +38,8 @@ public class Admin extends Customer {
         options.add("Review Seller Applications");
         options.add("Undo My Last Admin Action");
         options.add("View All Users");
+        options.add("View All Products");
+        options.add("System Statistics");
         options.add("Account Settings");
         return options;
     }

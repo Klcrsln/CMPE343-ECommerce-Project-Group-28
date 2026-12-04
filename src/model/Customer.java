@@ -2,6 +2,7 @@ package model;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -30,17 +31,7 @@ public class Customer extends User {
     }
 
     /**
-     * Creates an account for a role that inherits customer capabilities.
-     *
-     * @param userId unique user ID
-     * @param username account username
-     * @param passwordHash BCrypt password hash
-     * @param name first name
-     * @param surname last name
-     * @param email email address
-     * @param role assigned user role
-     * @param sellerStatus seller application status
-     * @param createdAt account creation timestamp
+     * Protected constructor for subclasses that inherit customer capabilities.
      */
     protected Customer(int userId, String username, String passwordHash,
                        String name, String surname, String email,
@@ -62,7 +53,12 @@ public class Customer extends User {
      * @return base customer menu options
      */
     protected List<String> getBaseShoppingOptions() {
-        return new ArrayList<>(List.of("Shopping Cart / Checkout"));
+        return new ArrayList<>(Arrays.asList(
+                "Browse / Search Products",
+                "Shopping Cart / Checkout",
+                "My Coupons & Wheel",
+                "My Purchase History"
+        ));
     }
 
     @Override

@@ -3,13 +3,14 @@ package menu;
 import model.SellerStatus;
 import model.User;
 import service.SellerApplicationService;
+import util.ConsoleUI;
 import util.InputHandler;
 
 import java.sql.SQLException;
 import java.util.List;
 
 /**
- * Routes authenticated users to a menu for their assigned role.
+ * Displays the authenticated user's role menu using polymorphic User behavior.
  */
 public final class RoleMenu {
 
@@ -29,31 +30,53 @@ public final class RoleMenu {
         }
 
         AccountSettingsMenu accountSettingsMenu = new AccountSettingsMenu();
-        while (true) {
+        ConsoleUI.setCurrentUser(user);
+
+        boolean loggedIn = true;
+        while (loggedIn) {
             List<String> options = user.getMenuOptions();
-            System.out.println("\n========== " + user.getMenuTitle() + " ==========");
-            System.out.printf("Signed in as: %s (%s)%n", user.getFullName(), user.getRole());
-            for (int index = 0; index < options.size(); index++) {
-                System.out.printf("%d. %s%n", index + 1, options.get(index));
+            ConsoleUI.title(user.getMenuTitle());
+            for (int i = 0; i < options.size(); i++) {
+                ConsoleUI.menuOption(i + 1, options.get(i));
             }
-            System.out.println("0. Log out");
+            ConsoleUI.menuOption(0, "Log out");
 
             int choice = InputHandler.readInt("Choose an option: ");
             if (choice == 0) {
+                loggedIn = false;
                 System.out.println("You have been logged out.");
-                return;
+                continue;
             }
             if (choice < 0 || choice > options.size()) {
-                System.out.println("Invalid choice. Select an option shown above.");
+                ConsoleUI.error("Invalid choice. Select an option shown above.");
                 continue;
             }
 
             switch (options.get(choice - 1)) {
+                case "Browse / Search Products":
+                    ProductMenu.show(user);
+                    break;
                 case "Shopping Cart / Checkout":
                     CartMenu.show(user.getUserId());
                     break;
+                case "My Coupons & Wheel":
+                    CouponMenu.show(user.getUserId());
+                    break;
+                case "My Purchase History":
+                    ReportMenu.purchaseHistory(user);
+                    break;
                 case "Seller Application":
                     showSellerApplication(user);
+                    break;
+                case "My Products (add / update / delete)":
+                    SellerProductMenu.show(user);
+                    break;
+                case "Sales of My Products":
+                    ReportMenu.sellerSales(user);
+                    break;
+                case "My Statistics":
+                case "System Statistics":
+                    ReportMenu.statistics(user);
                     break;
                 case "Review Seller Applications":
                     SellerReviewMenu.show(user, sellerApplicationService);
@@ -64,13 +87,18 @@ public final class RoleMenu {
                 case "View All Users":
                     ReportMenu.listUsers();
                     break;
+                case "View All Products":
+                    ReportMenu.listAllProducts();
+                    break;
                 case "Account Settings":
                     user = accountSettingsMenu.show(user);
+                    ConsoleUI.setCurrentUser(user);
                     break;
                 default:
-                    System.out.println("Invalid choice. Select an option shown above.");
+                    ConsoleUI.error("Invalid choice. Select an option shown above.");
             }
         }
+        ConsoleUI.setCurrentUser(null);
     }
 
     /**
@@ -80,6 +108,7 @@ public final class RoleMenu {
         try {
             User customer = sellerApplicationService.loadCustomer(user);
             SellerStatus status = customer.getSellerStatus();
+            ConsoleUI.title("SELLER APPLICATION");
             System.out.println("Seller application status: " + status);
             if (status == SellerStatus.PENDING) {
                 System.out.println("Your application is awaiting admin review.");
@@ -88,15 +117,15 @@ public final class RoleMenu {
 
             if (InputHandler.readYesNo("Apply to become a seller? (yes/no): ")) {
                 if (sellerApplicationService.submit(customer)) {
-                    System.out.println("Application submitted. Your status is now PENDING.");
+                    ConsoleUI.success("Application submitted. Your status is now PENDING.");
                 } else {
-                    System.out.println("Your account or application status has changed. Reopen this menu to check it.");
+                    ConsoleUI.error("Your account or application status has changed. Reopen this menu to check it.");
                 }
             }
         } catch (IllegalStateException e) {
-            System.out.println(e.getMessage());
+            ConsoleUI.error(e.getMessage());
         } catch (SQLException e) {
-            System.out.println("Could not process the seller application because of a database error.");
+            ConsoleUI.error("Could not process the seller application because of a database error.");
         }
     }
 }

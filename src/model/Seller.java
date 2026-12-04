@@ -35,6 +35,9 @@ public class Seller extends Customer {
     @Override
     public List<String> getMenuOptions() {
         List<String> options = getBaseShoppingOptions();
+        options.add("My Products (add / update / delete)");
+        options.add("Sales of My Products");
+        options.add("My Statistics");
         options.add("Account Settings");
         return options;
     }
