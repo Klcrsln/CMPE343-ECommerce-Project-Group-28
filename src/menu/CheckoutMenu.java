@@ -9,6 +9,7 @@ import model.UserCoupon;
 import service.CartService;
 import service.CheckoutService;
 import service.CouponService;
+import util.ConsoleAnimations;
 import util.ConsoleUI;
 import util.InputHandler;
 
@@ -16,7 +17,8 @@ import java.math.BigDecimal;
 import java.util.List;
 
 /**
- * Cash on Delivery checkout: optional coupon, price summary, order receipt and the earned wheel spin.
+ * Guided Cash-on-Delivery checkout page: coupon voucher selection, live summary, animated processing,
+ * official invoice receipt and earned Lucky Wheel spin prompt.
  */
 public final class CheckoutMenu {
 
@@ -28,20 +30,24 @@ public final class CheckoutMenu {
     }
 
     /**
-     * Runs the checkout flow for the signed-in user's cart.
+     * Runs the checkout flow for the signed-in user's shopping bag.
      *
      * @param userId signed-in user's ID
      */
     public static void show(int userId) {
-        ConsoleUI.title("CHECKOUT (CASH ON DELIVERY)");
+        ConsoleUI.page("Secure Checkout", "Home > Storefront > Shopping Cart > Checkout");
+        renderCheckoutSteps(1);
+
         try {
             List<CartItem> items = cartService.getCartItems(userId);
             if (items.isEmpty()) {
-                System.out.println("Your cart is empty. Nothing to checkout.");
+                ConsoleUI.emptyState("Your cart is empty.", "Add products before proceeding to checkout.");
+                InputHandler.waitForEnter();
                 return;
             }
             if (items.stream().anyMatch(item -> !item.isActive())) {
-                ConsoleUI.error("Your cart contains products that are no longer sold. Remove them first.");
+                ConsoleUI.error("Your cart contains products that are no longer sold. Please remove them first.");
+                InputHandler.waitForEnter();
                 return;
             }
 
@@ -49,36 +55,68 @@ public final class CheckoutMenu {
             BigDecimal vat = cartService.calculateTotalVat(items);
             boolean firstOrder = checkoutService.isFirstOrder(userId);
             if (firstOrder) {
-                ConsoleUI.success("First order gift: 5% off and free shipping!");
+                ConsoleUI.banner(ConsoleUI.GREEN + ConsoleUI.BOLD
+                        + "★ FIRST-ORDER WELCOME GIFT APPLIED: 5% OFF + FREE SHIPPING!" + ConsoleUI.RESET);
             }
 
             UserCoupon coupon = chooseCoupon(userId, subtotal, vat, firstOrder);
             PriceQuote quote = checkoutService.quote(subtotal, vat,
                     coupon == null ? null : coupon.getCouponDetails(), firstOrder);
 
-            System.out.println("\n--- ORDER SUMMARY ---");
+            ConsoleUI.page("Confirm & Place Order", "Home > Storefront > Shopping Cart > Checkout");
+            renderCheckoutSteps(2);
+            System.out.println();
             quote.print();
+            System.out.println();
 
-            String address = InputHandler.readString("\nDelivery address (leave blank to cancel): ");
-            if (address.isEmpty() || !InputHandler.readYesNo("Confirm order with Cash on Delivery? (yes/no): ")) {
-                System.out.println("Checkout cancelled. Returning to cart...");
+            String address = InputHandler.readString("Delivery Address (leave blank to cancel): ");
+            if (address.isEmpty() || !InputHandler.readYesNo("Place order now with Cash on Delivery? (y/n): ")) {
+                ConsoleUI.info("Checkout cancelled. Returning to your shopping bag.");
                 return;
             }
 
+            ConsoleAnimations.playOrderProcessing();
             Order order = checkoutService.processCheckout(userId,
                     coupon == null ? null : coupon.getUserCouponId(), address, quote.getTotal());
+
+            ConsoleUI.page("Order Confirmed", "Home > Storefront > Order #" + order.getOrderId());
+            renderCheckoutSteps(3);
             printReceipt(order);
 
             int spins = couponService.countAvailableSpins(userId);
-            ConsoleUI.success("You earned +1 wheel spin! Spins available: " + spins);
-            if (InputHandler.readYesNo("Spin the coupon wheel now? (yes/no): ")) {
+            System.out.println();
+            ConsoleUI.banner(ConsoleUI.GREEN + ConsoleUI.BOLD
+                    + "✦ REWARD UNLOCKED: +1 Lucky Wheel Spin!  (Available Spins: " + spins + ")" + ConsoleUI.RESET);
+
+            if (InputHandler.readYesNo("Spin the Lucky Coupon Wheel right now? (y/n): ")) {
                 CouponMenu.spin(userId);
             } else {
-                System.out.println("You can spin any time from the My Coupons menu.");
+                ConsoleUI.info("Your spin is saved — visit 'My Coupons & Wheel' anytime!");
+                InputHandler.waitForEnter("Press [Enter] to continue...");
             }
         } catch (Exception e) {
             ConsoleUI.error("Checkout failed: " + e.getMessage());
+            InputHandler.waitForEnter();
         }
+    }
+
+    private static void renderCheckoutSteps(int activeStep) {
+        String s1 = stepPill(1, "Coupon & Perks", activeStep);
+        String s2 = stepPill(2, "Address & Review", activeStep);
+        String s3 = stepPill(3, "Order Confirmed", activeStep);
+        String bar = s1 + ConsoleUI.MUTED + "   ───▶   " + ConsoleUI.RESET
+                + s2 + ConsoleUI.MUTED + "   ───▶   " + ConsoleUI.RESET + s3;
+        ConsoleUI.banner(bar);
+    }
+
+    private static String stepPill(int num, String label, int activeStep) {
+        if (num < activeStep) {
+            return ConsoleUI.GREEN + ConsoleUI.BOLD + "[✓ " + label + "]" + ConsoleUI.RESET;
+        }
+        if (num == activeStep) {
+            return ConsoleUI.BRAND + ConsoleUI.BOLD + "[● " + num + ". " + label + "]" + ConsoleUI.RESET;
+        }
+        return ConsoleUI.MUTED + "[  " + num + ". " + label + "]" + ConsoleUI.RESET;
     }
 
     /**
@@ -91,26 +129,41 @@ public final class CheckoutMenu {
             return null;
         }
 
-        System.out.println("\nYour coupons:");
+        int inner = ConsoleUI.PAGE_WIDTH - 2;
+        System.out.println();
+        System.out.println(ConsoleUI.MUTED + "┌─ " + ConsoleUI.CYAN + ConsoleUI.BOLD + "YOUR AVAILABLE COUPONS "
+                + ConsoleUI.RESET + ConsoleUI.MUTED + "─".repeat(inner - 25) + "┐" + ConsoleUI.RESET);
         for (UserCoupon uc : coupons) {
             Coupon c = uc.getCouponDetails();
-            System.out.printf("  ID %d | %s | %s off | min subtotal %.2f TL%n",
-                    uc.getUserCouponId(), c.getCode(), c.getDiscountLabel(), c.getMinOrderAmount());
+            boolean eligible = subtotal.compareTo(c.getMinOrderAmount()) >= 0;
+            String statusBadge = eligible
+                    ? ConsoleUI.GREEN + "[ELIGIBLE]" + ConsoleUI.RESET
+                    : ConsoleUI.RED + "[Min " + String.format("%.2f TL", c.getMinOrderAmount()) + "]" + ConsoleUI.RESET;
+            String row = String.format("  %sID #%d%s  │  %s%-10s%s  │  %s%-10s OFF%s  │  Min Subtotal: %8.2f TL  │  %s",
+                    ConsoleUI.BRAND + ConsoleUI.BOLD, uc.getUserCouponId(), ConsoleUI.RESET,
+                    ConsoleUI.BOLD, c.getCode(), ConsoleUI.RESET,
+                    ConsoleUI.GREEN + ConsoleUI.BOLD, c.getDiscountLabel(), ConsoleUI.RESET,
+                    c.getMinOrderAmount(), statusBadge);
+            System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
+                    + ConsoleUI.fit(row, inner)
+                    + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
         }
+        System.out.println(ConsoleUI.MUTED + "└" + "─".repeat(inner) + "┘" + ConsoleUI.RESET);
+        System.out.println();
 
         while (true) {
-            int id = InputHandler.readInt("Coupon ID to use (0 = no coupon): ");
+            int id = InputHandler.readInt("Coupon ID to apply (0 = continue without coupon): ");
             if (id == 0) {
                 return null;
             }
             UserCoupon selected = coupons.stream().filter(uc -> uc.getUserCouponId() == id).findFirst().orElse(null);
             if (selected == null) {
-                ConsoleUI.error("Choose an ID from the list.");
+                ConsoleUI.error("Please choose a Coupon ID from the list above (or 0 to skip).");
                 continue;
             }
             try {
                 checkoutService.quote(subtotal, vat, selected.getCouponDetails(), firstOrder);
-                ConsoleUI.success("Coupon " + selected.getCouponDetails().getCode() + " applied.");
+                ConsoleUI.success("Applied coupon " + selected.getCouponDetails().getCode() + "!");
                 return selected;
             } catch (IllegalStateException e) {
                 ConsoleUI.error(e.getMessage());
@@ -119,25 +172,42 @@ public final class CheckoutMenu {
     }
 
     private static void printReceipt(Order order) {
-        System.out.println("\n=========================================");
-        System.out.println("           COD ORDER RECEIPT             ");
-        System.out.println("=========================================");
-        System.out.println("Order ID        : #" + order.getOrderId());
-        System.out.println("Payment Method  : " + order.getPaymentMethod());
-        System.out.println("Status          : " + order.getStatus());
-        System.out.println("Delivery Address: " + order.getDeliveryAddress());
-        System.out.println("-----------------------------------------");
+        int inner = ConsoleUI.PAGE_WIDTH - 2;
+        System.out.println();
+        System.out.println(ConsoleUI.GREEN + "╔" + "═".repeat(inner) + "╗" + ConsoleUI.RESET);
+        System.out.println(ConsoleUI.GREEN + "║" + ConsoleUI.RESET
+                + ConsoleUI.center(ConsoleUI.GREEN + ConsoleUI.BOLD
+                + "✓  OFFICIAL ORDER RECEIPT  —  HEPSITREND MARKETPLACE" + ConsoleUI.RESET, inner)
+                + ConsoleUI.GREEN + "║" + ConsoleUI.RESET);
+        System.out.println(ConsoleUI.GREEN + "╠" + "─".repeat(inner) + "╣" + ConsoleUI.RESET);
+
+        String metaRow1 = ConsoleUI.splitRow(
+                "  Order Number : " + ConsoleUI.BRAND + ConsoleUI.BOLD + "#" + order.getOrderId() + ConsoleUI.RESET,
+                "Payment : " + ConsoleUI.BOLD + order.getPaymentMethod() + " (Cash on Delivery)  " + ConsoleUI.RESET,
+                inner);
+        String metaRow2 = ConsoleUI.splitRow(
+                "  Ship To      : " + order.getDeliveryAddress(),
+                "Status  : " + ConsoleUI.GREEN + ConsoleUI.BOLD + "[" + order.getStatus() + "]  " + ConsoleUI.RESET,
+                inner);
+        System.out.println(ConsoleUI.GREEN + "║" + ConsoleUI.RESET + metaRow1 + ConsoleUI.GREEN + "║" + ConsoleUI.RESET);
+        System.out.println(ConsoleUI.GREEN + "║" + ConsoleUI.RESET + metaRow2 + ConsoleUI.GREEN + "║" + ConsoleUI.RESET);
+        System.out.println(ConsoleUI.GREEN + "╠" + "─".repeat(inner) + "╣" + ConsoleUI.RESET);
+
         for (OrderItem item : order.getItems()) {
-            System.out.printf("%s x%d | %.2f TL (VAT %%%s) -> %.2f TL%n",
-                    item.getProductNameSnapshot(),
+            String left = String.format("  • %-42s  x%-4d  @ %9.2f TL  (VAT %%%s)",
+                    ConsoleUI.fit(item.getProductNameSnapshot(), 42),
                     item.getQuantity(),
                     item.getUnitPriceSnapshot(),
-                    item.getVatRateSnapshot().stripTrailingZeros().toPlainString(),
-                    item.getLineTotal());
+                    item.getVatRateSnapshot().stripTrailingZeros().toPlainString());
+            String right = ConsoleUI.GREEN + ConsoleUI.BOLD
+                    + String.format("%10.2f TL  ", item.getLineTotal()) + ConsoleUI.RESET;
+            System.out.println(ConsoleUI.GREEN + "║" + ConsoleUI.RESET
+                    + ConsoleUI.splitRow(left, right, inner)
+                    + ConsoleUI.GREEN + "║" + ConsoleUI.RESET);
         }
-        System.out.println("-----------------------------------------");
+        System.out.println(ConsoleUI.GREEN + "╚" + "═".repeat(inner) + "╝" + ConsoleUI.RESET);
+        System.out.println();
         new PriceQuote(order.getSubtotalAmount(), order.getVatAmount(), order.getFirstOrderDiscount(),
                 order.getDiscountAmount(), order.getShippingFee(), order.getTotalAmount()).print();
-        System.out.println("=========================================");
     }
 }

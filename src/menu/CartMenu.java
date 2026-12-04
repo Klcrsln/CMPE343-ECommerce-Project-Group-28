@@ -7,13 +7,15 @@ import util.ConsoleUI;
 import util.InputHandler;
 
 import java.math.BigDecimal;
+import java.util.Arrays;
 import java.util.List;
 
 /**
- * Displays the user's shopping cart and handles quantity updates, item removal and checkout routing.
+ * Displays the user's shopping bag, free-shipping progress meter, price summary and checkout actions.
  */
 public final class CartMenu {
 
+    private static final BigDecimal FREE_SHIPPING_TARGET = new BigDecimal("500.00");
     private static final CartService cartService = new CartService();
     private static final CheckoutService checkoutService = new CheckoutService();
 
@@ -21,65 +23,54 @@ public final class CartMenu {
     }
 
     /**
-     * Runs the interactive shopping cart menu for the signed-in user.
+     * Runs the interactive shopping cart screen for the signed-in user.
      *
      * @param userId ID of the signed-in user
      */
     public static void show(int userId) {
         while (true) {
-            ConsoleUI.title("SHOPPING CART");
+            ConsoleUI.page("Shopping Cart", "Home > Storefront > Shopping Cart");
             List<CartItem> items;
             try {
                 items = cartService.getCartItems(userId);
             } catch (Exception e) {
                 ConsoleUI.error("Database error while loading cart: " + e.getMessage());
+                InputHandler.waitForEnter();
                 return;
             }
 
             if (items.isEmpty()) {
-                System.out.println("Your cart is currently empty.");
+                ConsoleUI.emptyState(
+                        "Your shopping bag is currently empty.",
+                        "Browse the Product Catalogue to add items — orders over 500 TL ship FREE!"
+                );
+                InputHandler.waitForEnter();
                 return;
             }
-
-            String divider = "─".repeat(78);
-            System.out.println(ConsoleUI.CYAN + divider + ConsoleUI.RESET);
-            System.out.println(ConsoleUI.CYAN + ConsoleUI.BOLD
-                    + ConsoleUI.fit("ID", 4) + " │ "
-                    + ConsoleUI.fit("Product", 34) + " │ "
-                    + ConsoleUI.fit("Qty", 5) + " │ "
-                    + ConsoleUI.fit("Unit Price", 12) + " │ "
-                    + "VAT"
-                    + ConsoleUI.RESET);
-            System.out.println(ConsoleUI.CYAN + divider + ConsoleUI.RESET);
-
-            for (CartItem item : items) {
-                String name = item.getProductName() + (item.isActive() ? "" : " [INACTIVE]");
-                System.out.println(ConsoleUI.YELLOW + ConsoleUI.fit(String.valueOf(item.getProductId()), 4) + ConsoleUI.RESET + " │ "
-                        + ConsoleUI.fit(name, 34) + " │ "
-                        + ConsoleUI.fit(String.valueOf(item.getQuantity()), 5) + " │ "
-                        + ConsoleUI.GREEN + ConsoleUI.fit(String.format("%.2f TL", item.getUnitPrice()), 12) + ConsoleUI.RESET + " │ "
-                        + "%" + item.getVatRate().stripTrailingZeros().toPlainString());
-            }
-            System.out.println(ConsoleUI.CYAN + divider + ConsoleUI.RESET);
 
             try {
                 BigDecimal subtotal = cartService.calculateSubtotal(items);
                 BigDecimal vat = cartService.calculateTotalVat(items);
                 boolean firstOrder = checkoutService.isFirstOrder(userId);
-                checkoutService.quote(subtotal, vat, null, firstOrder).print();
-                if (firstOrder) {
-                    System.out.println(ConsoleUI.GREEN + "  (First order: 5% off and free shipping are already included.)" + ConsoleUI.RESET);
-                }
-            } catch (Exception e) {
-                ConsoleUI.error("Could not calculate the total: " + e.getMessage());
-            }
-            System.out.println(ConsoleUI.CYAN + divider + ConsoleUI.RESET);
-            System.out.println();
 
-            ConsoleUI.menuOption(1, "Update Item Quantity");
-            ConsoleUI.menuOption(2, "Remove Item from Cart");
-            ConsoleUI.menuOption(3, "Proceed to Checkout (COD)");
-            ConsoleUI.menuOption(0, "Back to Menu");
+                renderShippingBanner(subtotal, firstOrder);
+                renderCartTable(items);
+                System.out.println();
+                checkoutService.quote(subtotal, vat, null, firstOrder).print();
+            } catch (Exception e) {
+                renderCartTable(items);
+                ConsoleUI.error("Could not calculate order preview: " + e.getMessage());
+            }
+
+            ConsoleUI.menuGrid(
+                    "SHOPPING BAG ACTIONS",
+                    Arrays.asList(
+                            "Update Item Quantity",
+                            "Remove Item from Bag",
+                            "Proceed to Checkout (Cash on Delivery)"
+                    ),
+                    "Back to Dashboard"
+            );
 
             int choice = InputHandler.readInt("Select an option: ");
 
@@ -92,11 +83,13 @@ public final class CartMenu {
                         }
                         int newQty = InputHandler.readInt("Enter new quantity (0 to remove item): ");
                         if (newQty < 0) {
-                            ConsoleUI.error("Quantity cannot be negative. Enter 0 to remove.");
+                            ConsoleUI.error("Quantity cannot be negative. Enter 0 to remove the item.");
                             break;
                         }
                         cartService.updateItemQuantity(userId, updateId, newQty);
-                        ConsoleUI.success(newQty == 0 ? "Item removed from cart." : "Item quantity updated.");
+                        ConsoleUI.success(newQty == 0
+                                ? "Item #" + updateId + " removed from your bag."
+                                : "Updated Product #" + updateId + " quantity to " + newQty + ".");
                         break;
                     case 2:
                         int removeId = InputHandler.readInt("Enter Product ID to remove (0 to cancel): ");
@@ -104,7 +97,7 @@ public final class CartMenu {
                             break;
                         }
                         cartService.removeFromCart(userId, removeId);
-                        ConsoleUI.success("Item removed from cart.");
+                        ConsoleUI.success("Item #" + removeId + " removed from your shopping bag.");
                         break;
                     case 3:
                         CheckoutMenu.show(userId);
@@ -112,11 +105,71 @@ public final class CartMenu {
                     case 0:
                         return;
                     default:
-                        ConsoleUI.error("Invalid option! Please enter 0, 1, 2, or 3.");
+                        ConsoleUI.error("Invalid option! Please enter 1, 2, 3, or 0.");
                 }
             } catch (Exception e) {
                 ConsoleUI.error("Operation failed: " + e.getMessage());
             }
         }
+    }
+
+    private static void renderShippingBanner(BigDecimal subtotal, boolean firstOrder) {
+        int inner = ConsoleUI.PAGE_WIDTH - 2;
+        String bar = ConsoleUI.progressBar(firstOrder ? FREE_SHIPPING_TARGET : subtotal, FREE_SHIPPING_TARGET, 24);
+        String msg;
+        if (firstOrder) {
+            msg = ConsoleUI.GREEN + ConsoleUI.BOLD + "★ First-Order Welcome Perk Active: 5% OFF + FREE Shipping!" + ConsoleUI.RESET;
+        } else if (subtotal.compareTo(FREE_SHIPPING_TARGET) >= 0) {
+            msg = ConsoleUI.GREEN + ConsoleUI.BOLD + "✓ Congratulations! Your bag qualifies for FREE Shipping!" + ConsoleUI.RESET;
+        } else {
+            BigDecimal diff = FREE_SHIPPING_TARGET.subtract(subtotal);
+            msg = String.format("Add %s%.2f TL%s more (excl. VAT) to unlock %sFREE Shipping%s!",
+                    ConsoleUI.BRAND + ConsoleUI.BOLD, diff, ConsoleUI.RESET,
+                    ConsoleUI.GREEN + ConsoleUI.BOLD, ConsoleUI.RESET);
+        }
+
+        System.out.println(ConsoleUI.MUTED + "┌" + "─".repeat(inner) + "┐" + ConsoleUI.RESET);
+        System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
+                + ConsoleUI.splitRow("  Shipping Meter: [" + bar + "]", msg + "  ", inner)
+                + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
+        System.out.println(ConsoleUI.MUTED + "└" + "─".repeat(inner) + "┘" + ConsoleUI.RESET);
+    }
+
+    private static void renderCartTable(List<CartItem> items) {
+        int inner = ConsoleUI.PAGE_WIDTH - 2;
+        System.out.println(ConsoleUI.MUTED + "┌" + "─".repeat(inner) + "┐" + ConsoleUI.RESET);
+        String header = "  "
+                + ConsoleUI.fit("ID", 6) + " │ "
+                + ConsoleUI.fit("Product Name", 48) + " │ "
+                + ConsoleUI.fit("Qty", 6) + " │ "
+                + ConsoleUI.fitRight("Unit Price", 14) + " │ "
+                + ConsoleUI.fit("VAT", 6) + " │ "
+                + ConsoleUI.fitRight("Line Subtotal", 16);
+        System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
+                + ConsoleUI.CYAN + ConsoleUI.BOLD + ConsoleUI.fit(header, inner) + ConsoleUI.RESET
+                + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
+        System.out.println(ConsoleUI.MUTED + "├" + "─".repeat(inner) + "┤" + ConsoleUI.RESET);
+
+        for (CartItem item : items) {
+            String rawName = item.getProductName() + (item.isActive() ? "" : " [NO LONGER SOLD]");
+            String nameCell = item.isActive()
+                    ? ConsoleUI.BOLD + ConsoleUI.fit(rawName, 48) + ConsoleUI.RESET
+                    : ConsoleUI.RED + ConsoleUI.BOLD + ConsoleUI.fit(rawName, 48) + ConsoleUI.RESET;
+            BigDecimal lineSub = cartService.calculateLineSubtotal(item.getUnitPrice(), item.getQuantity());
+
+            String row = "  "
+                    + ConsoleUI.BRAND + ConsoleUI.BOLD + ConsoleUI.fit("#" + item.getProductId(), 6) + ConsoleUI.RESET
+                    + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + nameCell
+                    + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + ConsoleUI.fit("x" + item.getQuantity(), 6)
+                    + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + ConsoleUI.fitRight(String.format("%.2f TL", item.getUnitPrice()), 14)
+                    + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + ConsoleUI.MUTED
+                    + ConsoleUI.fit("%" + item.getVatRate().stripTrailingZeros().toPlainString(), 6) + ConsoleUI.RESET
+                    + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + ConsoleUI.GREEN + ConsoleUI.BOLD
+                    + ConsoleUI.fitRight(String.format("%.2f TL", lineSub), 16) + ConsoleUI.RESET;
+            System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
+                    + ConsoleUI.fit(row, inner)
+                    + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
+        }
+        System.out.println(ConsoleUI.MUTED + "└" + "─".repeat(inner) + "┘" + ConsoleUI.RESET);
     }
 }
