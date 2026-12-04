@@ -3,12 +3,14 @@ package menu;
 import model.ProfileChange;
 import model.User;
 import service.AccountSettingsService;
+import util.ConsoleUI;
 import util.InputHandler;
 
 import java.sql.SQLException;
+import java.util.Arrays;
 
 /**
- * Lets signed-in users edit their own profile and undo the last profile change in the current session.
+ * Lets signed-in users view and edit their own profile card and undo the last profile change in the session.
  */
 final class AccountSettingsMenu {
 
@@ -16,84 +18,119 @@ final class AccountSettingsMenu {
     private ProfileChange lastChange;
 
     /**
-     * Displays the signed-in user's profile and its available actions.
+     * Displays the signed-in user's profile card and its available actions.
      *
      * @param user signed-in user
-     * @return the account to display in the role menu
+     * @return updated user profile for the parent dashboard
      */
     User show(User user) {
         try {
             user = accountSettingsService.loadProfile(user);
+            ConsoleUI.setCurrentUser(user);
+
             while (true) {
-                System.out.println("\n=== ACCOUNT SETTINGS ===");
-                System.out.printf("%s %s <%s>%n", user.getName(), user.getSurname(), user.getEmail());
-                System.out.println("1. Edit profile");
-                System.out.println("2. Undo last profile change");
-                System.out.println("0. Back");
+                ConsoleUI.page("Account Settings", "Home > Account Settings");
+                renderProfileCard(user);
+
+                String undoLabel = lastChange != null
+                        ? "Undo Last Profile Change (Available)"
+                        : "Undo Last Profile Change";
+                ConsoleUI.menuGrid(
+                        "PROFILE ACTIONS",
+                        Arrays.asList("Edit Profile Information", undoLabel),
+                        "Back to Dashboard"
+                );
 
                 switch (InputHandler.readInt("Choose an option: ")) {
                     case 1:
                         edit(user);
+                        ConsoleUI.setCurrentUser(user);
                         break;
                     case 2:
                         undo(user);
+                        ConsoleUI.setCurrentUser(user);
                         break;
                     case 0:
                         return user;
                     default:
-                        System.out.println("Invalid choice. Please select 0, 1, or 2.");
+                        ConsoleUI.error("Invalid choice. Please select 1, 2, or 0.");
                 }
             }
         } catch (IllegalArgumentException | IllegalStateException e) {
-            System.out.println(e.getMessage());
+            ConsoleUI.error(e.getMessage());
+            InputHandler.waitForEnter();
         } catch (SQLException e) {
-            System.out.println("Could not update the profile because of a database error.");
+            ConsoleUI.error("Could not update the profile due to a database error.");
+            InputHandler.waitForEnter();
         }
         return user;
     }
 
-    /**
-     * Saves an edit after confirmation and keeps it available for undo.
-     */
-    private void edit(User user) throws SQLException {
-        System.out.println("Leave a field blank to keep its current value.");
-        String name = InputHandler.readString("First name [" + user.getName() + "]: ");
-        String surname = InputHandler.readString("Surname [" + user.getSurname() + "]: ");
-        String email = InputHandler.readString("Email [" + user.getEmail() + "]: ");
+    private void renderProfileCard(User user) {
+        int inner = ConsoleUI.PAGE_WIDTH - 2;
+        System.out.println(ConsoleUI.MUTED + "┌─ " + ConsoleUI.CYAN + ConsoleUI.BOLD + "MY PROFILE CARD "
+                + ConsoleUI.RESET + ConsoleUI.MUTED + "─".repeat(inner - 18) + "┐" + ConsoleUI.RESET);
+        printField("Username", "@" + user.getUsername(), inner);
+        printField("Full Name", ConsoleUI.BOLD + user.getFullName() + ConsoleUI.RESET, inner);
+        printField("Email Address", ConsoleUI.BLUE + user.getEmail() + ConsoleUI.RESET, inner);
+        printField("Account Role", ConsoleUI.roleBadge(user.getRole().name()), inner);
+        String undoState = lastChange != null
+                ? ConsoleUI.GREEN + "Yes — can restore to " + lastChange.getPreviousName() + " "
+                + lastChange.getPreviousSurname() + " <" + lastChange.getPreviousEmail() + ">" + ConsoleUI.RESET
+                : ConsoleUI.MUTED + "No profile edits made in this session" + ConsoleUI.RESET;
+        printField("Session Undo", undoState, inner);
+        System.out.println(ConsoleUI.MUTED + "└" + "─".repeat(inner) + "┘" + ConsoleUI.RESET);
+    }
 
-        if (InputHandler.readYesNo("Save profile changes? (yes/no): ")) {
-            ProfileChange change = accountSettingsService.updateProfile(user, name, surname, email);
-            if (change != null) {
-                lastChange = change;
-                System.out.println("Profile updated.");
-            } else {
-                System.out.println("No profile changes to save.");
+    private static void printField(String label, String value, int inner) {
+        String row = "  " + ConsoleUI.MUTED + ConsoleUI.fit(label, 16) + ": " + ConsoleUI.RESET + value;
+        System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
+                + ConsoleUI.fit(row, inner)
+                + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
+    }
+
+    private void edit(User user) throws SQLException {
+        ConsoleUI.section("Edit Profile  (Leave any field blank to keep current value)");
+        String name = InputHandler.readString("First Name [" + user.getName() + "]: ");
+        String surname = InputHandler.readString("Surname    [" + user.getSurname() + "]: ");
+        String email = InputHandler.readString("Email      [" + user.getEmail() + "]: ");
+
+        if (InputHandler.readYesNo("Save profile changes? (y/n): ")) {
+            try {
+                ProfileChange change = accountSettingsService.updateProfile(user, name, surname, email);
+                if (change != null) {
+                    lastChange = change;
+                    ConsoleUI.success("Profile updated successfully!");
+                } else {
+                    ConsoleUI.info("No profile changes were entered.");
+                }
+            } catch (IllegalArgumentException e) {
+                ConsoleUI.error(e.getMessage());
             }
         }
     }
 
-    /**
-     * Shows the previous values and restores them only after confirmation.
-     */
     private void undo(User user) throws SQLException {
         if (lastChange == null) {
-            System.out.println("There is no profile change to undo in this session.");
+            ConsoleUI.error("There is no profile change to undo in this session.");
             return;
         }
         if (!lastChange.matches(user)) {
             lastChange = null;
-            System.out.println("The profile has changed since this edit. Undo is unavailable.");
+            ConsoleUI.error("Your profile changed externally since this edit. Undo is unavailable.");
             return;
         }
 
-        System.out.printf("Restore profile to %s %s <%s>.%n", lastChange.getPreviousName(),
-                lastChange.getPreviousSurname(), lastChange.getPreviousEmail());
-        if (InputHandler.readYesNo("Undo the last profile change? (yes/no): ")) {
+        ConsoleUI.section("Undo Profile Edit");
+        System.out.printf("  Restore profile to: %s%s %s <%s>%s%n",
+                ConsoleUI.BOLD, lastChange.getPreviousName(),
+                lastChange.getPreviousSurname(), lastChange.getPreviousEmail(), ConsoleUI.RESET);
+        if (InputHandler.readYesNo("Confirm restoring previous profile values? (y/n): ")) {
             accountSettingsService.undoProfile(user, lastChange);
             lastChange = null;
-            System.out.println("Profile change undone.");
+            ConsoleUI.success("Profile restored to previous values.");
         } else {
-            System.out.println("Undo cancelled.");
+            ConsoleUI.info("Undo cancelled.");
         }
     }
 }
