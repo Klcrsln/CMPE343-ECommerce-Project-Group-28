@@ -1,12 +1,12 @@
 package menu;
 
-import model.Role;
 import model.SellerStatus;
 import model.User;
 import service.SellerApplicationService;
 import util.InputHandler;
 
 import java.sql.SQLException;
+import java.util.List;
 
 /**
  * Routes authenticated users to a menu for their assigned role.
@@ -28,75 +28,44 @@ public final class RoleMenu {
             throw new IllegalArgumentException("A logged-in user is required.");
         }
 
-        switch (user.getRole()) {
-            case CUSTOMER:
-                showRoleMenu(user, "CUSTOMER MENU");
-                break;
-            case SELLER:
-                showRoleMenu(user, "SELLER MENU");
-                break;
-            case ADMIN:
-                showRoleMenu(user, "ADMIN MENU");
-                break;
-            default:
-                throw new IllegalStateException("Unsupported user role: " + user.getRole());
-        }
-    }
-
-    private static void showRoleMenu(User user, String title) {
-        boolean customerMenu = user.getRole() == Role.CUSTOMER;
-        boolean adminMenu = user.getRole() == Role.ADMIN;
         AccountSettingsMenu accountSettingsMenu = new AccountSettingsMenu();
-        boolean loggedIn = true;
-        while (loggedIn) {
-            System.out.println("\n========== " + title + " ==========");
-            System.out.printf("Signed in as: %s %s (%s)%n",
-                    user.getName(), user.getSurname(), user.getRole());
-            System.out.println("1. Shopping Cart / Checkout");
-            if (customerMenu) {
-                System.out.println("2. Seller Application");
-            } else if (adminMenu) {
-                System.out.println("2. Review Seller Applications");
-            }
-            if (adminMenu) {
-                System.out.println("3. Undo My Last Admin Action");
-                System.out.println("4. View All Users");
-            } else {
-                System.out.println("3. Account Settings");
+        while (true) {
+            List<String> options = user.getMenuOptions();
+            System.out.println("\n========== " + user.getMenuTitle() + " ==========");
+            System.out.printf("Signed in as: %s (%s)%n", user.getFullName(), user.getRole());
+            for (int index = 0; index < options.size(); index++) {
+                System.out.printf("%d. %s%n", index + 1, options.get(index));
             }
             System.out.println("0. Log out");
 
             int choice = InputHandler.readInt("Choose an option: ");
-            switch (choice) {
-                case 1:
+            if (choice == 0) {
+                System.out.println("You have been logged out.");
+                return;
+            }
+            if (choice < 0 || choice > options.size()) {
+                System.out.println("Invalid choice. Select an option shown above.");
+                continue;
+            }
+
+            switch (options.get(choice - 1)) {
+                case "Shopping Cart / Checkout":
                     CartMenu.show(user.getUserId());
                     break;
-                case 2:
-                    if (customerMenu) {
-                        showSellerApplication(user);
-                    } else if (adminMenu) {
-                        SellerReviewMenu.show(user, sellerApplicationService);
-                    } else {
-                        System.out.println("Invalid choice. Select an option shown above.");
-                    }
+                case "Seller Application":
+                    showSellerApplication(user);
                     break;
-                case 3:
-                    if (adminMenu) {
-                        ReportMenu.undoAdminAction(user);
-                    } else {
-                        user = accountSettingsMenu.show(user);
-                    }
+                case "Review Seller Applications":
+                    SellerReviewMenu.show(user, sellerApplicationService);
                     break;
-                case 4:
-                    if (adminMenu) {
-                        ReportMenu.listUsers();
-                    } else {
-                        System.out.println("Invalid choice. Select an option shown above.");
-                    }
+                case "Undo My Last Admin Action":
+                    ReportMenu.undoAdminAction(user);
                     break;
-                case 0:
-                    loggedIn = false;
-                    System.out.println("You have been logged out.");
+                case "View All Users":
+                    ReportMenu.listUsers();
+                    break;
+                case "Account Settings":
+                    user = accountSettingsMenu.show(user);
                     break;
                 default:
                     System.out.println("Invalid choice. Select an option shown above.");

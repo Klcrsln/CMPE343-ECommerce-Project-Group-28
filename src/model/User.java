@@ -1,6 +1,7 @@
 package model;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * Base class for all users in the system.
@@ -163,4 +164,18 @@ public abstract class User {
     public String getFullName() {
         return name + " " + surname;
     }
+
+    /**
+     * Returns the title displayed at the top of this user's main role menu.
+     *
+     * @return menu title
+     */
+    public abstract String getMenuTitle();
+
+    /**
+     * Returns the ordered list of menu options available to this user role.
+     *
+     * @return menu option labels
+     */
+    public abstract List<String> getMenuOptions();
 }
