@@ -12,7 +12,11 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
 
+/**
+ * Business logic for managing a user's shopping cart and calculating item totals, VAT and shipping fees.
+ */
 public class CartService {
+
     private final CartDAO cartDAO = new CartDAO();
     private static final BigDecimal FREE_SHIPPING_THRESHOLD = new BigDecimal("500.00");
     private static final BigDecimal STANDARD_SHIPPING_FEE = new BigDecimal("49.90");
@@ -26,6 +30,14 @@ public class CartService {
         }
     }
 
+    /**
+     * Adds the requested quantity of an active product to the user's cart after checking available stock.
+     *
+     * @param userId ID of the signed-in user
+     * @param productId ID of the product to add
+     * @param quantity positive quantity to add
+     * @throws Exception if validation fails, stock is insufficient, or a database error occurs
+     */
     public void addToCart(int userId, int productId, int quantity) throws Exception {
         validateIds(userId, productId);
         if (quantity <= 0) {
@@ -48,49 +60,59 @@ public class CartService {
         }
     }
 
-public void updateItemQuantity(int userId, int productId, int newQuantity) throws Exception {
-    validateIds(userId, productId);
+    /**
+     * Updates the quantity of an item in the cart, or removes it when {@code newQuantity} is zero.
+     *
+     * @param userId ID of the signed-in user
+     * @param productId ID of the product to update
+     * @param newQuantity new quantity (0 removes the item)
+     * @throws Exception if validation fails, stock is insufficient, or a database error occurs
+     */
+    public void updateItemQuantity(int userId, int productId, int newQuantity) throws Exception {
+        validateIds(userId, productId);
 
-    if (newQuantity < 0) {
-        throw new IllegalArgumentException(
-            "Quantity cannot be negative! Enter 0 to remove the item."
-        );
-    }
-
-    try (Connection conn = DatabaseConnection.getConnection()) {
-        if (!cartDAO.itemExists(conn, userId, productId)) {
+        if (newQuantity < 0) {
             throw new IllegalArgumentException(
-                "Product ID " + productId + " is not in your cart."
+                "Quantity cannot be negative! Enter 0 to remove the item."
             );
         }
 
-        if (newQuantity == 0) {
-            boolean removed = cartDAO.removeItem(conn, userId, productId);
-
-            if (!removed) {
-                throw new SQLException("Failed to remove item from cart.");
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            if (!cartDAO.itemExists(conn, userId, productId)) {
+                throw new IllegalArgumentException(
+                    "Product ID " + productId + " is not in your cart."
+                );
             }
-            return;
-        }
 
-        int stock = getProductStock(conn, productId);
+            if (newQuantity == 0) {
+                boolean removed = cartDAO.removeItem(conn, userId, productId);
+                if (!removed) {
+                    throw new SQLException("Failed to remove item from cart.");
+                }
+                return;
+            }
 
-        if (newQuantity > stock) {
-            throw new IllegalStateException(
-                "Insufficient stock! Maximum available: " + stock
-            );
-        }
+            int stock = getProductStock(conn, productId);
+            if (newQuantity > stock) {
+                throw new IllegalStateException(
+                    "Insufficient stock! Maximum available: " + stock
+                );
+            }
 
-        boolean updated = cartDAO.updateQuantity(
-            conn, userId, productId, newQuantity
-        );
-
-        if (!updated) {
-            throw new SQLException("Failed to update cart item quantity.");
+            boolean updated = cartDAO.updateQuantity(conn, userId, productId, newQuantity);
+            if (!updated) {
+                throw new SQLException("Failed to update cart item quantity.");
+            }
         }
     }
-}
 
+    /**
+     * Removes a product from the user's cart.
+     *
+     * @param userId ID of the signed-in user
+     * @param productId ID of the product to remove
+     * @throws SQLException on database failure
+     */
     public void removeFromCart(int userId, int productId) throws SQLException {
         validateIds(userId, productId);
         try (Connection conn = DatabaseConnection.getConnection()) {
@@ -101,6 +123,13 @@ public void updateItemQuantity(int userId, int productId, int newQuantity) throw
         }
     }
 
+    /**
+     * Returns all items currently in the user's cart.
+     *
+     * @param userId ID of the signed-in user
+     * @return list of cart items
+     * @throws SQLException on database failure
+     */
     public List<CartItem> getCartItems(int userId) throws SQLException {
         if (userId <= 0) {
             throw new IllegalArgumentException("Invalid user ID.");
@@ -110,15 +139,35 @@ public void updateItemQuantity(int userId, int productId, int newQuantity) throw
         }
     }
 
+    /**
+     * Calculates the pre-VAT subtotal for a single cart line.
+     *
+     * @param unitPrice unit price excluding VAT
+     * @param quantity item quantity
+     * @return line subtotal rounded to 2 decimal places
+     */
     public BigDecimal calculateLineSubtotal(BigDecimal unitPrice, int quantity) {
         return unitPrice.multiply(BigDecimal.valueOf(quantity)).setScale(2, RoundingMode.HALF_UP);
     }
 
+    /**
+     * Calculates the VAT amount for a single cart line.
+     *
+     * @param lineSubtotal line subtotal excluding VAT
+     * @param vatRate VAT percentage (e.g. 20.00 for 20%)
+     * @return VAT amount rounded to 2 decimal places
+     */
     public BigDecimal calculateLineVat(BigDecimal lineSubtotal, BigDecimal vatRate) {
         BigDecimal vatRateDecimal = vatRate.divide(new BigDecimal("100"), 6, RoundingMode.HALF_UP);
         return lineSubtotal.multiply(vatRateDecimal).setScale(2, RoundingMode.HALF_UP);
     }
 
+    /**
+     * Calculates the combined pre-VAT subtotal for all cart items.
+     *
+     * @param items list of cart items
+     * @return total subtotal rounded to 2 decimal places
+     */
     public BigDecimal calculateSubtotal(List<CartItem> items) {
         BigDecimal subtotal = BigDecimal.ZERO;
         for (CartItem item : items) {
@@ -127,6 +176,12 @@ public void updateItemQuantity(int userId, int productId, int newQuantity) throw
         return subtotal.setScale(2, RoundingMode.HALF_UP);
     }
 
+    /**
+     * Calculates the combined VAT for all cart items.
+     *
+     * @param items list of cart items
+     * @return total VAT rounded to 2 decimal places
+     */
     public BigDecimal calculateTotalVat(List<CartItem> items) {
         BigDecimal totalVat = BigDecimal.ZERO;
         for (CartItem item : items) {
@@ -136,6 +191,12 @@ public void updateItemQuantity(int userId, int productId, int newQuantity) throw
         return totalVat.setScale(2, RoundingMode.HALF_UP);
     }
 
+    /**
+     * Calculates the shipping fee based on the free-shipping threshold (500.00 TL).
+     *
+     * @param subtotal cart subtotal excluding VAT
+     * @return 0.00 TL if empty or above threshold, otherwise standard shipping fee
+     */
     public BigDecimal calculateShippingFee(BigDecimal subtotal) {
         if (subtotal.compareTo(BigDecimal.ZERO) == 0 || subtotal.compareTo(FREE_SHIPPING_THRESHOLD) >= 0) {
             return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);

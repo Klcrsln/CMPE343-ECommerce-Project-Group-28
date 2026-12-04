@@ -181,7 +181,7 @@ public class UserDAO {
      */
     public boolean updateProfile(User current, String name, String surname, String email) throws SQLException {
         String sql = "UPDATE users SET name = ?, surname = ?, email = ? "
-                + "WHERE user_id = ? AND role = ? AND role IN ('CUSTOMER', 'SELLER') "
+                + "WHERE user_id = ? AND role = ? "
                 + "AND CAST(name AS BINARY) = CAST(? AS BINARY) "
                 + "AND CAST(surname AS BINARY) = CAST(? AS BINARY) "
                 + "AND CAST(email AS BINARY) = CAST(? AS BINARY)";

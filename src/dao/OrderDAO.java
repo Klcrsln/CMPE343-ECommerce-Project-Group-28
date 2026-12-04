@@ -7,15 +7,58 @@ import model.OrderItem;
 import java.sql.*;
 import java.util.List;
 
+/**
+ * Database access for creating orders, inserting order line items and decrementing product stock.
+ */
 public class OrderDAO {
 
+    /**
+     * Returns how many orders the user has completed. Use inside a transaction after locking the user.
+     *
+     * @param conn open connection
+     * @param userId the user
+     * @return number of completed orders
+     * @throws SQLException on database failure
+     */
+    public int countOrders(Connection conn, int userId) throws SQLException {
+        try (PreparedStatement stmt = conn.prepareStatement("SELECT COUNT(*) FROM orders WHERE user_id = ?")) {
+            stmt.setInt(1, userId);
+            try (ResultSet rs = stmt.executeQuery()) {
+                rs.next();
+                return rs.getInt(1);
+            }
+        }
+    }
+
+    /**
+     * Locks the user's row so two checkouts of the same user run one after another.
+     *
+     * @param conn open connection inside a transaction
+     * @param userId the user
+     * @throws SQLException on database failure
+     */
+    public void lockUser(Connection conn, int userId) throws SQLException {
+        try (PreparedStatement stmt = conn.prepareStatement("SELECT user_id FROM users WHERE user_id = ? FOR UPDATE")) {
+            stmt.setInt(1, userId);
+            stmt.executeQuery().close();
+        }
+    }
+
+    /**
+     * Inserts an order row and returns its generated ID.
+     *
+     * @param conn open connection inside a transaction
+     * @param order order to save
+     * @return generated order ID
+     * @throws SQLException on database failure
+     */
     public int insertOrder(Connection conn, Order order) throws SQLException {
 
         String sql =
                 "INSERT INTO orders " +
                 "(user_id, user_coupon_id, subtotal, vat_total, shipping_fee, " +
-                "coupon_discount, grand_total, delivery_address, payment_method, status) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                "coupon_discount, first_order_discount, grand_total, delivery_address, payment_method, status) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
         try (PreparedStatement stmt =
                      conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
@@ -32,10 +75,11 @@ public class OrderDAO {
             stmt.setBigDecimal(4, order.getVatAmount());
             stmt.setBigDecimal(5, order.getShippingFee());
             stmt.setBigDecimal(6, order.getDiscountAmount());
-            stmt.setBigDecimal(7, order.getTotalAmount());
-            stmt.setString(8, order.getDeliveryAddress());
-            stmt.setString(9, order.getPaymentMethod());
-            stmt.setString(10, order.getStatus());
+            stmt.setBigDecimal(7, order.getFirstOrderDiscount());
+            stmt.setBigDecimal(8, order.getTotalAmount());
+            stmt.setString(9, order.getDeliveryAddress());
+            stmt.setString(10, order.getPaymentMethod());
+            stmt.setString(11, order.getStatus());
 
             int affected = stmt.executeUpdate();
 
@@ -53,6 +97,14 @@ public class OrderDAO {
         }
     }
 
+    /**
+     * Inserts all line items belonging to a newly created order using a JDBC batch.
+     *
+     * @param conn open connection inside a transaction
+     * @param orderId parent order ID
+     * @param items line items to persist
+     * @throws SQLException on database failure
+     */
     public void insertOrderItems(
             Connection conn,
             int orderId,
@@ -83,6 +135,15 @@ public class OrderDAO {
         }
     }
 
+    /**
+     * Atomically decrements a product's stock if the product is active and has sufficient inventory.
+     *
+     * @param conn open connection inside a transaction
+     * @param productId product ID
+     * @param quantity units to deduct
+     * @return true if the stock was successfully decremented
+     * @throws SQLException on database failure
+     */
     public boolean decrementStock(
             Connection conn,
             int productId,

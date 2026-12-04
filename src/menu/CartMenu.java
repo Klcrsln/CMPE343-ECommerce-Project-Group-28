@@ -2,22 +2,37 @@ package menu;
 
 import model.CartItem;
 import service.CartService;
+import service.CheckoutService;
+import util.ConsoleUI;
 import util.InputHandler;
 
 import java.math.BigDecimal;
 import java.util.List;
 
-public class CartMenu {
-    private static final CartService cartService = new CartService();
+/**
+ * Displays the user's shopping cart and handles quantity updates, item removal and checkout routing.
+ */
+public final class CartMenu {
 
+    private static final CartService cartService = new CartService();
+    private static final CheckoutService checkoutService = new CheckoutService();
+
+    private CartMenu() {
+    }
+
+    /**
+     * Runs the interactive shopping cart menu for the signed-in user.
+     *
+     * @param userId ID of the signed-in user
+     */
     public static void show(int userId) {
         while (true) {
-            System.out.println("\n=== SHOPPING CART ===");
+            ConsoleUI.title("SHOPPING CART");
             List<CartItem> items;
             try {
                 items = cartService.getCartItems(userId);
             } catch (Exception e) {
-                System.out.println("Database error while loading cart: " + e.getMessage());
+                ConsoleUI.error("Database error while loading cart: " + e.getMessage());
                 return;
             }
 
@@ -26,56 +41,70 @@ public class CartMenu {
                 return;
             }
 
+            String divider = "─".repeat(78);
+            System.out.println(ConsoleUI.CYAN + divider + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.CYAN + ConsoleUI.BOLD
+                    + ConsoleUI.fit("ID", 4) + " │ "
+                    + ConsoleUI.fit("Product", 34) + " │ "
+                    + ConsoleUI.fit("Qty", 5) + " │ "
+                    + ConsoleUI.fit("Unit Price", 12) + " │ "
+                    + "VAT"
+                    + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.CYAN + divider + ConsoleUI.RESET);
+
             for (CartItem item : items) {
-                String availability = item.isActive() ? "" : " [INACTIVE - REMOVE BEFORE CHECKOUT]";
-                System.out.printf("ID: %d | %s%s | Qty: %d | Unit Price: %.2f TL | VAT: %%%s%n",
-                        item.getProductId(),
-                        item.getProductName(),
-                        availability,
-                        item.getQuantity(),
-                        item.getUnitPrice(),
-                        item.getVatRate().stripTrailingZeros().toPlainString());
+                String name = item.getProductName() + (item.isActive() ? "" : " [INACTIVE]");
+                System.out.println(ConsoleUI.YELLOW + ConsoleUI.fit(String.valueOf(item.getProductId()), 4) + ConsoleUI.RESET + " │ "
+                        + ConsoleUI.fit(name, 34) + " │ "
+                        + ConsoleUI.fit(String.valueOf(item.getQuantity()), 5) + " │ "
+                        + ConsoleUI.GREEN + ConsoleUI.fit(String.format("%.2f TL", item.getUnitPrice()), 12) + ConsoleUI.RESET + " │ "
+                        + "%" + item.getVatRate().stripTrailingZeros().toPlainString());
             }
+            System.out.println(ConsoleUI.CYAN + divider + ConsoleUI.RESET);
 
-            BigDecimal subtotal = cartService.calculateSubtotal(items);
-            BigDecimal totalVat = cartService.calculateTotalVat(items);
-            BigDecimal shipping = cartService.calculateShippingFee(subtotal);
-            BigDecimal grandTotal = subtotal.add(totalVat).add(shipping);
+            try {
+                BigDecimal subtotal = cartService.calculateSubtotal(items);
+                BigDecimal vat = cartService.calculateTotalVat(items);
+                boolean firstOrder = checkoutService.isFirstOrder(userId);
+                checkoutService.quote(subtotal, vat, null, firstOrder).print();
+                if (firstOrder) {
+                    System.out.println(ConsoleUI.GREEN + "  (First order: 5% off and free shipping are already included.)" + ConsoleUI.RESET);
+                }
+            } catch (Exception e) {
+                ConsoleUI.error("Could not calculate the total: " + e.getMessage());
+            }
+            System.out.println(ConsoleUI.CYAN + divider + ConsoleUI.RESET);
+            System.out.println();
 
-            System.out.println("-----------------------------------------");
-            System.out.printf("Subtotal : %.2f TL%n", subtotal);
-            System.out.printf("Total VAT: %.2f TL%n", totalVat);
-            System.out.printf("Shipping : %.2f TL%n", shipping);
-            System.out.printf("TOTAL    : %.2f TL%n", grandTotal);
-            System.out.println("-----------------------------------------");
-
-            System.out.println("1. Update Item Quantity");
-            System.out.println("2. Remove Item from Cart");
-            System.out.println("3. Proceed to Checkout (COD)");
-            System.out.println("0. Back to Main Menu");
+            ConsoleUI.menuOption(1, "Update Item Quantity");
+            ConsoleUI.menuOption(2, "Remove Item from Cart");
+            ConsoleUI.menuOption(3, "Proceed to Checkout (COD)");
+            ConsoleUI.menuOption(0, "Back to Menu");
 
             int choice = InputHandler.readInt("Select an option: ");
 
             try {
                 switch (choice) {
                     case 1:
-                        int updateId = InputHandler.readPositiveInt("Enter Product ID to update: ");
+                        int updateId = InputHandler.readInt("Enter Product ID to update (0 to cancel): ");
+                        if (updateId == 0) {
+                            break;
+                        }
                         int newQty = InputHandler.readInt("Enter new quantity (0 to remove item): ");
                         if (newQty < 0) {
-                            System.out.println("Invalid input: Quantity cannot be negative. Enter 0 to remove.");
+                            ConsoleUI.error("Quantity cannot be negative. Enter 0 to remove.");
                             break;
                         }
                         cartService.updateItemQuantity(userId, updateId, newQty);
-                        if (newQty == 0) {
-                            System.out.println("Item removed from cart.");
-                        } else {
-                            System.out.println("Item quantity updated successfully.");
-                        }
+                        ConsoleUI.success(newQty == 0 ? "Item removed from cart." : "Item quantity updated.");
                         break;
                     case 2:
-                        int removeId = InputHandler.readPositiveInt("Enter Product ID to remove: ");
+                        int removeId = InputHandler.readInt("Enter Product ID to remove (0 to cancel): ");
+                        if (removeId == 0) {
+                            break;
+                        }
                         cartService.removeFromCart(userId, removeId);
-                        System.out.println("Item removed from cart.");
+                        ConsoleUI.success("Item removed from cart.");
                         break;
                     case 3:
                         CheckoutMenu.show(userId);
@@ -83,10 +112,10 @@ public class CartMenu {
                     case 0:
                         return;
                     default:
-                        System.out.println("Invalid option! Please enter 0, 1, 2, or 3.");
+                        ConsoleUI.error("Invalid option! Please enter 0, 1, 2, or 3.");
                 }
             } catch (Exception e) {
-                System.out.println("Operation failed: " + e.getMessage());
+                ConsoleUI.error("Operation failed: " + e.getMessage());
             }
         }
     }
