@@ -2,13 +2,17 @@ package util;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Launches the application in a dedicated OS terminal tab or window on macOS, Windows and Linux
@@ -20,29 +24,86 @@ public final class TerminalLauncher {
     private static final String INLINE_FLAG = "--inline";
     private static final String ENV_IN_TERMINAL = "HEPSITREND_IN_TERMINAL";
     private static final String[] DATABASE_ENV_KEYS = {"DB_URL", "DB_USER", "DB_PASSWORD"};
+    private static final long LAUNCH_LOCK_POSITION = 0;
+    private static final long SESSION_LOCK_POSITION = 1;
+    private static final long SESSION_START_TIMEOUT = TimeUnit.SECONDS.toNanos(5);
 
     private TerminalLauncher() {
     }
 
     /**
-     * Attempts to spawn the application inside a separate terminal tab/window when not already running in one.
+     * Starts one application session per project directory, using a dedicated terminal when available.
      *
      * @param args command-line arguments passed to {@code Main}
-     * @return {@code true} if a new terminal session was launched and the current process should exit;
-     *         {@code false} if execution should continue in the current console
+     * @param application application entry point to run in the selected terminal
      */
-    public static boolean relaunchIfNeeded(String[] args) {
-        if ("1".equals(System.getenv(ENV_IN_TERMINAL)) || hasDatabaseEnvironmentOverrides()) {
-            configureTerminalViewport();
-            return false;
-        }
-        if (args != null) {
-            for (String arg : args) {
-                if (IN_TERMINAL_FLAG.equalsIgnoreCase(arg) || INLINE_FLAG.equalsIgnoreCase(arg)) {
-                    configureTerminalViewport();
-                    return false;
+    public static void run(String[] args, Runnable application) {
+        try (FileChannel channel = FileChannel.open(ensureLauncherDir().resolve("hepsitrend.lock"),
+                StandardOpenOption.CREATE, StandardOpenOption.WRITE)) {
+            if ("1".equals(System.getenv(ENV_IN_TERMINAL)) || hasArgument(args, IN_TERMINAL_FLAG)) {
+                runSession(channel, application);
+                return;
+            }
+
+            // Keep other launchers out until the new terminal has locked the session.
+            try (FileLock launchLock = channel.tryLock(LAUNCH_LOCK_POSITION, 1, false)) {
+                if (launchLock == null || isSessionRunning(channel)) {
+                    printAlreadyRunning();
+                } else if (relaunchIfNeeded(args)) {
+                    waitForSession(channel);
+                } else {
+                    runSession(channel, application);
                 }
             }
+        } catch (IOException e) {
+            System.err.println("Could not reserve the HepsiTrend session: " + e.getMessage());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private static void runSession(FileChannel channel, Runnable application) throws IOException {
+        try (FileLock sessionLock = channel.tryLock(SESSION_LOCK_POSITION, 1, false)) {
+            if (sessionLock == null) {
+                printAlreadyRunning();
+                return;
+            }
+            configureTerminalViewport();
+            application.run();
+        }
+    }
+
+    private static boolean isSessionRunning(FileChannel channel) throws IOException {
+        try (FileLock sessionLock = channel.tryLock(SESSION_LOCK_POSITION, 1, false)) {
+            return sessionLock == null;
+        }
+    }
+
+    private static void waitForSession(FileChannel channel) throws IOException, InterruptedException {
+        long start = System.nanoTime();
+        while (System.nanoTime() - start < SESSION_START_TIMEOUT && !isSessionRunning(channel)) {
+            Thread.sleep(50);
+        }
+    }
+
+    private static void printAlreadyRunning() {
+        System.out.println("HepsiTrend is already running or starting. Use the existing terminal session.");
+    }
+
+    private static boolean hasArgument(String[] args, String expected) {
+        if (args != null) {
+            for (String arg : args) {
+                if (expected.equalsIgnoreCase(arg)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean relaunchIfNeeded(String[] args) {
+        if (hasArgument(args, INLINE_FLAG) || hasDatabaseEnvironmentOverrides()) {
+            return false;
         }
 
         String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
@@ -65,7 +126,6 @@ public final class TerminalLauncher {
             // Fall back cleanly to the current console if no GUI terminal is available.
         }
 
-        configureTerminalViewport();
         return false;
     }
 
