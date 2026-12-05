@@ -15,22 +15,16 @@ public final class InputHandler {
     }
 
     private static String nextLineSafely() {
-        try {
-            if (!scanner.hasNextLine()) {
-                ConsoleAnimations.stopCornerTree();
-                System.out.println("\nInput stream closed. Exiting safely...");
-                System.exit(0);
-            }
-            return scanner.nextLine().trim();
-        } finally {
-            ConsoleAnimations.stopCornerTree();
+        if (!scanner.hasNextLine()) {
+            System.out.println("\nInput stream closed. Exiting safely...");
+            System.exit(0);
         }
+        return scanner.nextLine().trim();
     }
 
     private static void printPrompt(String message) {
         System.out.print("  " + ConsoleUI.BRAND + ConsoleUI.BOLD + "❯ " + ConsoleUI.RESET + message);
         System.out.flush();
-        ConsoleAnimations.startCornerTreeAtPrompt();
     }
 
     /**

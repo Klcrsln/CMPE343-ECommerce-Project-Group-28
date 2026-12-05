@@ -20,17 +20,23 @@ public final class ConsoleAnimations {
             "██   ██ ███████ ██      ███████ ██    ██    ██   ██ ███████ ██   ███ ██████ "
     };
 
-    private static final Object TREE_LOCK = new Object();
-    private static boolean treeArmedAfterMenu;
-    private static boolean treeAnimatingAtPrompt;
     private static int treeTick;
-    private static Thread treeDaemon;
 
     private ConsoleAnimations() {
     }
 
     /**
-     * Returns the 9-line framed New Year tree widget (24 visible columns wide) for the bottom-right corner.
+     * Returns the 9-line framed New Year tree widget (24 visible columns wide) for the bottom-right corner,
+     * advancing the twinkling ornament &amp; snow frame on each render without background cursor jumps.
+     *
+     * @return 9 formatted lines for the holiday corner card
+     */
+    public static String[] nextTreeCard() {
+        return renderTreeCard(treeTick++);
+    }
+
+    /**
+     * Returns the 9-line framed New Year tree widget (24 visible columns wide) for the given animation frame.
      *
      * @param frame animation frame index
      * @return 9 formatted lines for the holiday corner card
@@ -46,83 +52,6 @@ public final class ConsoleAnimations {
         }
         card[8] = MUTED + "└" + "─".repeat(inner) + "┘" + RESET;
         return card;
-    }
-
-    /**
-     * Marks that a bottom-right tree card was just rendered above the upcoming input prompt.
-     */
-    public static void armCornerTreeForNextPrompt() {
-        synchronized (TREE_LOCK) {
-            treeArmedAfterMenu = true;
-            treeAnimatingAtPrompt = false;
-        }
-    }
-
-    /**
-     * Starts live twinkling on the bottom-right tree while waiting at the menu prompt.
-     */
-    public static void startCornerTreeAtPrompt() {
-        if (System.console() == null && !"1".equals(System.getenv("HEPSITREND_IN_TERMINAL"))) {
-            return;
-        }
-        synchronized (TREE_LOCK) {
-            if (!treeArmedAfterMenu) {
-                return;
-            }
-            treeArmedAfterMenu = false;
-            treeAnimatingAtPrompt = true;
-            ensureTreeDaemonStarted();
-            TREE_LOCK.notifyAll();
-        }
-    }
-
-    /**
-     * Immediately halts live corner-tree redraws before new console output is printed.
-     */
-    public static void stopCornerTree() {
-        synchronized (TREE_LOCK) {
-            treeArmedAfterMenu = false;
-            treeAnimatingAtPrompt = false;
-        }
-    }
-
-    private static void ensureTreeDaemonStarted() {
-        if (treeDaemon != null && treeDaemon.isAlive()) {
-            return;
-        }
-        treeDaemon = new Thread(() -> {
-            while (true) {
-                try {
-                    synchronized (TREE_LOCK) {
-                        while (!treeAnimatingAtPrompt) {
-                            TREE_LOCK.wait();
-                        }
-                    }
-                    Thread.sleep(520);
-                    synchronized (TREE_LOCK) {
-                        if (!treeAnimatingAtPrompt) {
-                            continue;
-                        }
-                        treeTick++;
-                        String[] rows = buildTreeInterior(treeTick, 22);
-                        StringBuilder packet = new StringBuilder(512);
-                        packet.append("\u001B7");
-                        for (int i = 0; i < 7; i++) {
-                            int up = 8 - i;
-                            packet.append("\u001B8\u001B[").append(up).append("A\u001B[102G").append(rows[i]);
-                        }
-                        packet.append("\u001B8");
-                        System.out.print(packet);
-                        System.out.flush();
-                    }
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    return;
-                }
-            }
-        }, "hepsitrend-holiday-tree");
-        treeDaemon.setDaemon(true);
-        treeDaemon.start();
     }
 
     private static String[] buildTreeInterior(int f, int inner) {

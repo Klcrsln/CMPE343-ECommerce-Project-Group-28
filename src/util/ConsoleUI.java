@@ -210,7 +210,6 @@ public final class ConsoleUI {
      * @param zeroLabel label for option {@code [0]}
      */
     public static void menuGrid(String heading, List<String> options, String zeroLabel) {
-        ConsoleAnimations.stopCornerTree();
         int treeWidth = 24;
         int gap = 2;
         int navWidth = PAGE_WIDTH - treeWidth - gap;
@@ -218,7 +217,7 @@ public final class ConsoleUI {
         int colWidth = (inner - 6) / 2;
         String headerTag = "─ " + heading.toUpperCase() + " ";
 
-        String[] treeLines = ConsoleAnimations.renderTreeCard(0);
+        String[] treeLines = ConsoleAnimations.nextTreeCard();
         int optionRows = (options.size() + 1) / 2;
         boolean hasZero = zeroLabel != null && !zeroLabel.isEmpty();
         int baseNavRows = 1 + optionRows + (hasZero ? 2 : 0) + 1;
@@ -253,7 +252,6 @@ public final class ConsoleUI {
             String rightPart = r >= treeTopOffset ? treeLines[r - treeTopOffset] : " ".repeat(treeWidth);
             System.out.println(leftPart + " ".repeat(gap) + rightPart);
         }
-        ConsoleAnimations.armCornerTreeForNextPrompt();
     }
 
     /**
@@ -294,21 +292,21 @@ public final class ConsoleUI {
      *
      * @param message error text
      */
-    public static void error(String message) { ConsoleAnimations.stopCornerTree(); recordToast(message, RED, "✖"); System.out.println("  " + RED + BOLD + "✖ " + message + RESET); }
+    public static void error(String message) { recordToast(message, RED, "✖"); System.out.println("  " + RED + BOLD + "✖ " + message + RESET); }
 
     /**
      * Prints a success message and queues a brief flash toast for immediate page refreshes.
      *
      * @param message success text
      */
-    public static void success(String message) { ConsoleAnimations.stopCornerTree(); recordToast(message, GREEN, "✓"); System.out.println("  " + GREEN + BOLD + "✓ " + message + RESET); }
+    public static void success(String message) { recordToast(message, GREEN, "✓"); System.out.println("  " + GREEN + BOLD + "✓ " + message + RESET); }
 
     /**
      * Prints an informational notice and queues a brief flash toast for immediate page refreshes.
      *
      * @param message informational text
      */
-    public static void info(String message) { ConsoleAnimations.stopCornerTree(); recordToast(message, CYAN, "ℹ"); System.out.println("  " + CYAN + "ℹ " + message + RESET); }
+    public static void info(String message) { recordToast(message, CYAN, "ℹ"); System.out.println("  " + CYAN + "ℹ " + message + RESET); }
 
     /** Clears any queued toast notification. */
     public static void clearToast() { pendingToastMessage = null; pendingToastTimestamp = 0L; }
@@ -359,7 +357,6 @@ public final class ConsoleUI {
 
     /** Clears the terminal screen and places the cursor at row 1, column 1. */
     public static void clearScreen() {
-        ConsoleAnimations.stopCornerTree();
         System.out.print("\u001B[H\u001B[2J");
         System.out.flush();
     }
