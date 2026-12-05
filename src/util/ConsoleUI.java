@@ -8,6 +8,7 @@ import java.math.RoundingMode;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -201,32 +202,58 @@ public final class ConsoleUI {
     }
 
     /**
-     * Renders menu choices as a two-column website navigation card with a separated {@code [0]} action row.
+     * Renders menu choices as a two-column website navigation card paired with the animated
+     * bottom-right New Year tree widget.
      *
      * @param heading navigation card title
      * @param options 1-based ordered option labels
      * @param zeroLabel label for option {@code [0]}
      */
     public static void menuGrid(String heading, List<String> options, String zeroLabel) {
-        int inner = PAGE_WIDTH - 2;
+        ConsoleAnimations.stopCornerTree();
+        int treeWidth = 24;
+        int gap = 2;
+        int navWidth = PAGE_WIDTH - treeWidth - gap;
+        int inner = navWidth - 2;
         int colWidth = (inner - 6) / 2;
         String headerTag = "─ " + heading.toUpperCase() + " ";
-        System.out.println();
-        System.out.println(MUTED + "┌─" + CYAN + BOLD + headerTag + RESET
+
+        String[] treeLines = ConsoleAnimations.renderTreeCard(0);
+        int optionRows = (options.size() + 1) / 2;
+        boolean hasZero = zeroLabel != null && !zeroLabel.isEmpty();
+        int baseNavRows = 1 + optionRows + (hasZero ? 2 : 0) + 1;
+        int padRows = Math.max(0, treeLines.length - baseNavRows);
+
+        List<String> navLines = new ArrayList<>();
+        navLines.add(MUTED + "┌─" + CYAN + BOLD + headerTag + RESET
                 + MUTED + "─".repeat(Math.max(2, inner - headerTag.length() - 1)) + "┐" + RESET);
         for (int i = 0; i < options.size(); i += 2) {
             String leftCell = formatActionButton(i + 1, options.get(i), colWidth);
             String rightCell = (i + 1 < options.size())
                     ? formatActionButton(i + 2, options.get(i + 1), colWidth) : " ".repeat(colWidth);
-            System.out.println(MUTED + "│" + RESET + fit("  " + leftCell + "  " + rightCell + "  ", inner) + MUTED + "│" + RESET);
+            navLines.add(MUTED + "│" + RESET + fit("  " + leftCell + "  " + rightCell + "  ", inner) + MUTED + "│" + RESET);
         }
-        if (zeroLabel != null && !zeroLabel.isEmpty()) {
-            System.out.println(MUTED + "├" + "─".repeat(inner) + "┤" + RESET);
-            System.out.println(MUTED + "│" + RESET
+        for (int p = 0; p < padRows; p++) {
+            navLines.add(MUTED + "│" + RESET + " ".repeat(inner) + MUTED + "│" + RESET);
+        }
+        if (hasZero) {
+            navLines.add(MUTED + "├" + "─".repeat(inner) + "┤" + RESET);
+            navLines.add(MUTED + "│" + RESET
                     + fit("  " + RED + BOLD + "[0]" + RESET + " " + MUTED + "← " + RESET + zeroLabel, inner)
                     + MUTED + "│" + RESET);
         }
-        System.out.println(MUTED + "└" + "─".repeat(inner) + "┘" + RESET);
+        navLines.add(MUTED + "└" + "─".repeat(inner) + "┘" + RESET);
+
+        int totalRows = Math.max(navLines.size(), treeLines.length);
+        int treeTopOffset = totalRows - treeLines.length;
+
+        System.out.println();
+        for (int r = 0; r < totalRows; r++) {
+            String leftPart = r < navLines.size() ? navLines.get(r) : " ".repeat(navWidth);
+            String rightPart = r >= treeTopOffset ? treeLines[r - treeTopOffset] : " ".repeat(treeWidth);
+            System.out.println(leftPart + " ".repeat(gap) + rightPart);
+        }
+        ConsoleAnimations.armCornerTreeForNextPrompt();
     }
 
     /**
@@ -267,21 +294,21 @@ public final class ConsoleUI {
      *
      * @param message error text
      */
-    public static void error(String message) { recordToast(message, RED, "✖"); System.out.println("  " + RED + BOLD + "✖ " + message + RESET); }
+    public static void error(String message) { ConsoleAnimations.stopCornerTree(); recordToast(message, RED, "✖"); System.out.println("  " + RED + BOLD + "✖ " + message + RESET); }
 
     /**
      * Prints a success message and queues a brief flash toast for immediate page refreshes.
      *
      * @param message success text
      */
-    public static void success(String message) { recordToast(message, GREEN, "✓"); System.out.println("  " + GREEN + BOLD + "✓ " + message + RESET); }
+    public static void success(String message) { ConsoleAnimations.stopCornerTree(); recordToast(message, GREEN, "✓"); System.out.println("  " + GREEN + BOLD + "✓ " + message + RESET); }
 
     /**
      * Prints an informational notice and queues a brief flash toast for immediate page refreshes.
      *
      * @param message informational text
      */
-    public static void info(String message) { recordToast(message, CYAN, "ℹ"); System.out.println("  " + CYAN + "ℹ " + message + RESET); }
+    public static void info(String message) { ConsoleAnimations.stopCornerTree(); recordToast(message, CYAN, "ℹ"); System.out.println("  " + CYAN + "ℹ " + message + RESET); }
 
     /** Clears any queued toast notification. */
     public static void clearToast() { pendingToastMessage = null; pendingToastTimestamp = 0L; }
@@ -332,6 +359,7 @@ public final class ConsoleUI {
 
     /** Clears the terminal screen and places the cursor at row 1, column 1. */
     public static void clearScreen() {
+        ConsoleAnimations.stopCornerTree();
         System.out.print("\u001B[H\u001B[2J");
         System.out.flush();
     }

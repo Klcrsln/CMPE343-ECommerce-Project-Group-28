@@ -20,7 +20,135 @@ public final class ConsoleAnimations {
             "██   ██ ███████ ██      ███████ ██    ██    ██   ██ ███████ ██   ███ ██████ "
     };
 
+    private static final Object TREE_LOCK = new Object();
+    private static boolean treeArmedAfterMenu;
+    private static boolean treeAnimatingAtPrompt;
+    private static int treeTick;
+    private static Thread treeDaemon;
+
     private ConsoleAnimations() {
+    }
+
+    /**
+     * Returns the 9-line framed New Year tree widget (24 visible columns wide) for the bottom-right corner.
+     *
+     * @param frame animation frame index
+     * @return 9 formatted lines for the holiday corner card
+     */
+    public static String[] renderTreeCard(int frame) {
+        int inner = 22;
+        String tag = "─ ✦ NEW YEAR ";
+        String[] body = buildTreeInterior(frame, inner);
+        String[] card = new String[9];
+        card[0] = MUTED + "┌" + GREEN + BOLD + tag + RESET + MUTED + "─".repeat(inner - tag.length()) + "┐" + RESET;
+        for (int i = 0; i < 7; i++) {
+            card[i + 1] = MUTED + "│" + RESET + body[i] + MUTED + "│" + RESET;
+        }
+        card[8] = MUTED + "└" + "─".repeat(inner) + "┘" + RESET;
+        return card;
+    }
+
+    /**
+     * Marks that a bottom-right tree card was just rendered above the upcoming input prompt.
+     */
+    public static void armCornerTreeForNextPrompt() {
+        synchronized (TREE_LOCK) {
+            treeArmedAfterMenu = true;
+            treeAnimatingAtPrompt = false;
+        }
+    }
+
+    /**
+     * Starts live twinkling on the bottom-right tree while waiting at the menu prompt.
+     */
+    public static void startCornerTreeAtPrompt() {
+        if (System.console() == null && !"1".equals(System.getenv("HEPSITREND_IN_TERMINAL"))) {
+            return;
+        }
+        synchronized (TREE_LOCK) {
+            if (!treeArmedAfterMenu) {
+                return;
+            }
+            treeArmedAfterMenu = false;
+            treeAnimatingAtPrompt = true;
+            ensureTreeDaemonStarted();
+            TREE_LOCK.notifyAll();
+        }
+    }
+
+    /**
+     * Immediately halts live corner-tree redraws before new console output is printed.
+     */
+    public static void stopCornerTree() {
+        synchronized (TREE_LOCK) {
+            treeArmedAfterMenu = false;
+            treeAnimatingAtPrompt = false;
+        }
+    }
+
+    private static void ensureTreeDaemonStarted() {
+        if (treeDaemon != null && treeDaemon.isAlive()) {
+            return;
+        }
+        treeDaemon = new Thread(() -> {
+            while (true) {
+                try {
+                    synchronized (TREE_LOCK) {
+                        while (!treeAnimatingAtPrompt) {
+                            TREE_LOCK.wait();
+                        }
+                    }
+                    Thread.sleep(520);
+                    synchronized (TREE_LOCK) {
+                        if (!treeAnimatingAtPrompt) {
+                            continue;
+                        }
+                        treeTick++;
+                        String[] rows = buildTreeInterior(treeTick, 22);
+                        StringBuilder packet = new StringBuilder(512);
+                        packet.append("\u001B7");
+                        for (int i = 0; i < 7; i++) {
+                            int up = 8 - i;
+                            packet.append("\u001B8\u001B[").append(up).append("A\u001B[102G").append(rows[i]);
+                        }
+                        packet.append("\u001B8");
+                        System.out.print(packet);
+                        System.out.flush();
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+            }
+        }, "hepsitrend-holiday-tree");
+        treeDaemon.setDaemon(true);
+        treeDaemon.start();
+    }
+
+    private static String[] buildTreeInterior(int f, int inner) {
+        String[] palette = {RED + BOLD, YELLOW + BOLD, CYAN + BOLD, MAGENTA + BOLD, BRAND + BOLD};
+        String c0 = palette[f % palette.length];
+        String c1 = palette[(f + 1) % palette.length];
+        String c2 = palette[(f + 2) % palette.length];
+        String c3 = palette[(f + 3) % palette.length];
+        String c4 = palette[(f + 4) % palette.length];
+
+        String star = (f % 2 == 0) ? (YELLOW + BOLD + "★" + RESET) : (BRAND + BOLD + "✦" + RESET);
+        String sA = (f % 3 == 0) ? (CYAN + "*" + RESET) : (MUTED + "·" + RESET);
+        String sB = (f % 3 == 1) ? (CYAN + "*" + RESET) : (MUTED + "·" + RESET);
+        String sC = (f % 3 == 2) ? (CYAN + "*" + RESET) : (MUTED + "·" + RESET);
+        String gL = GREEN + BOLD + "/" + RESET;
+        String gR = GREEN + BOLD + "\\" + RESET;
+
+        return new String[]{
+                center(sA + "      " + star + "      " + sB, inner),
+                center("   " + sC + "  " + gL + c0 + "✦" + RESET + gR + "  " + sA + "   ", inner),
+                center(" " + sB + "   " + gL + c1 + "●" + GREEN + " " + c2 + "✦" + RESET + gR + "   " + sC + " ", inner),
+                center("  " + sA + " " + gL + c3 + "✦" + GREEN + " " + c0 + "*" + GREEN + " " + c4 + "●" + RESET + gR + " " + sB + "  ", inner),
+                center(sC + "  " + gL + c2 + "●" + GREEN + " " + c4 + "♦" + GREEN + " " + c1 + "✦" + GREEN + " " + c3 + "●" + RESET + gR + "  " + sA, inner),
+                center(" " + sB + gL + c0 + "*" + GREEN + " " + c3 + "✦" + GREEN + " " + c1 + "●" + GREEN + " " + c2 + "♦" + GREEN + " " + c4 + "*" + RESET + gR + sC + " ", inner),
+                center(MUTED + "·   " + RESET + YELLOW + BOLD + "[███]" + RESET + MUTED + "   ·" + RESET, inner)
+        };
     }
 
     /**
