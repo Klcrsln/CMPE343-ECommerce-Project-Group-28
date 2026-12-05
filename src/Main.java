@@ -29,10 +29,10 @@ public class Main {
      */
     public static void main(String[] args) {
         System.setOut(new PrintStream(new FileOutputStream(FileDescriptor.out), true, StandardCharsets.UTF_8));
-        if (TerminalLauncher.relaunchIfNeeded(args)) {
-            return;
-        }
+        TerminalLauncher.run(args, Main::runStorefront);
+    }
 
+    private static void runStorefront() {
         ConsoleAnimations.playStartup();
 
         if (!DatabaseInitializer.initialize()) {
