@@ -19,6 +19,9 @@ import java.util.Map;
  */
 public class ProductDAO {
 
+    private static final String APPROVED_OWNER_JOIN =
+            "JOIN users u ON u.user_id = p.seller_id AND u.role = 'SELLER' AND u.seller_status = 'APPROVED' ";
+
     private static final String SELECT = "SELECT p.product_id, p.seller_id, CONCAT(u.name, ' ', u.surname) AS seller_name, "
             + "p.category_id, c.category_name, p.name, p.price, p.product_condition, p.rating_avg, p.rating_count, "
             + "p.vat_rate, p.stock, p.is_active FROM products p "
@@ -119,7 +122,8 @@ public class ProductDAO {
     public int insert(int sellerId, int categoryId, String name, BigDecimal price, String condition,
                       BigDecimal vatRate, int stock) throws SQLException {
         String sql = "INSERT INTO products (seller_id, category_id, name, price, product_condition, vat_rate, stock) "
-                + "SELECT ?, ?, ?, ?, ?, ?, ? FROM users WHERE user_id = ? AND role = 'SELLER'";
+                + "SELECT ?, ?, ?, ?, ?, ?, ? FROM users "
+                + "WHERE user_id = ? AND role = 'SELLER' AND seller_status = 'APPROVED'";
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement s = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             s.setInt(1, sellerId);
@@ -140,7 +144,7 @@ public class ProductDAO {
     }
 
     /**
-     * Updates a product, only if it belongs to the given seller.
+     * Updates a product owned by the given seller while their seller role is active.
      *
      * @param sellerId seller's user ID
      * @param productId product ID to update
@@ -155,8 +159,9 @@ public class ProductDAO {
      */
     public boolean update(int sellerId, int productId, int categoryId, String name, BigDecimal price,
                           String condition, BigDecimal vatRate, int stock) throws SQLException {
-        String sql = "UPDATE products SET category_id = ?, name = ?, price = ?, product_condition = ?, "
-                + "vat_rate = ?, stock = ? WHERE product_id = ? AND seller_id = ? AND is_active = TRUE";
+        String sql = "UPDATE products p " + APPROVED_OWNER_JOIN
+                + "SET p.category_id = ?, p.name = ?, p.price = ?, p.product_condition = ?, "
+                + "p.vat_rate = ?, p.stock = ? WHERE p.product_id = ? AND p.seller_id = ? AND p.is_active = TRUE";
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement s = c.prepareStatement(sql)) {
             s.setInt(1, categoryId);
@@ -173,7 +178,7 @@ public class ProductDAO {
 
     /**
      * Deletes a product from the catalogue (soft delete keeps order history intact),
-     * only if it belongs to the given seller.
+     * while the owner still has seller privileges.
      *
      * @param sellerId seller's user ID
      * @param productId product ID to soft-delete
@@ -181,7 +186,8 @@ public class ProductDAO {
      * @throws SQLException on database failure
      */
     public boolean delete(int sellerId, int productId) throws SQLException {
-        String sql = "UPDATE products SET is_active = FALSE WHERE product_id = ? AND seller_id = ? AND is_active = TRUE";
+        String sql = "UPDATE products p " + APPROVED_OWNER_JOIN
+                + "SET p.is_active = FALSE WHERE p.product_id = ? AND p.seller_id = ? AND p.is_active = TRUE";
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement s = c.prepareStatement(sql)) {
             s.setInt(1, productId);

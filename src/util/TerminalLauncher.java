@@ -12,14 +12,14 @@ import java.util.Locale;
 
 /**
  * Launches the application in a dedicated OS terminal tab or window on macOS, Windows and Linux
- * unless {@code --in-terminal} or {@code --inline} is specified.
+ * unless an inline flag or a database environment override is present.
  */
 public final class TerminalLauncher {
 
     private static final String IN_TERMINAL_FLAG = "--in-terminal";
     private static final String INLINE_FLAG = "--inline";
     private static final String ENV_IN_TERMINAL = "HEPSITREND_IN_TERMINAL";
-    private static final String[] FORWARDED_ENV_KEYS = {"DB_URL", "DB_USER", "DB_PASSWORD"};
+    private static final String[] DATABASE_ENV_KEYS = {"DB_URL", "DB_USER", "DB_PASSWORD"};
 
     private TerminalLauncher() {
     }
@@ -32,7 +32,7 @@ public final class TerminalLauncher {
      *         {@code false} if execution should continue in the current console
      */
     public static boolean relaunchIfNeeded(String[] args) {
-        if ("1".equals(System.getenv(ENV_IN_TERMINAL))) {
+        if ("1".equals(System.getenv(ENV_IN_TERMINAL)) || hasDatabaseEnvironmentOverrides()) {
             configureTerminalViewport();
             return false;
         }
@@ -77,6 +77,17 @@ public final class TerminalLauncher {
         System.out.flush();
     }
 
+    // Keep these values in the parent environment instead of writing them to a launcher script.
+    private static boolean hasDatabaseEnvironmentOverrides() {
+        for (String key : DATABASE_ENV_KEYS) {
+            String value = System.getenv(key);
+            if (value != null && !value.isBlank()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static boolean launchOnMac() throws IOException {
         Path outDir = ensureLauncherDir();
         Path script = outDir.resolve("hepsitrend-session.command");
@@ -89,12 +100,6 @@ public final class TerminalLauncher {
         sb.append("#!/usr/bin/env bash\n");
         sb.append("cd ").append(shQuote(workDir)).append(" || exit 1\n");
         sb.append("export ").append(ENV_IN_TERMINAL).append("=1\n");
-        for (String key : FORWARDED_ENV_KEYS) {
-            String val = System.getenv(key);
-            if (val != null && !val.isEmpty()) {
-                sb.append("export ").append(key).append("=").append(shQuote(val)).append("\n");
-            }
-        }
         sb.append("printf '\\033]0;HepsiTrend — Online Marketplace\\007'\n");
         sb.append("printf '\\033[8;42;132t'\n");
         sb.append("clear\n");
@@ -138,12 +143,6 @@ public final class TerminalLauncher {
         }
         sb.append("cd /d \"").append(workDir.replace("\"", "")).append("\"\r\n");
         sb.append("set \"").append(ENV_IN_TERMINAL).append("=1\"\r\n");
-        for (String key : FORWARDED_ENV_KEYS) {
-            String val = System.getenv(key);
-            if (val != null && !val.isEmpty()) {
-                sb.append("set \"").append(key).append("=").append(val.replace("\"", "")).append("\"\r\n");
-            }
-        }
         sb.append("cls\r\n");
         sb.append("\"").append(javaBin).append("\"")
                 .append(" -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8")
