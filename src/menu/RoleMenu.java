@@ -82,6 +82,9 @@ public final class RoleMenu {
                 case "Review Seller Applications":
                     SellerReviewMenu.show(user, sellerApplicationService);
                     break;
+                case "Revoke Seller Role":
+                    SellerReviewMenu.showRevoke(user, sellerApplicationService);
+                    break;
                 case "Undo My Last Admin Action":
                     ReportMenu.undoAdminAction(user);
                     break;

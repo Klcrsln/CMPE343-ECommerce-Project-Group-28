@@ -65,7 +65,7 @@ public class ProductDAO {
         }
         StringBuilder sql = new StringBuilder(SELECT).append("WHERE p.name LIKE ? ESCAPE '\\\\' ");
         if (!includeInactive) {
-            sql.append("AND p.is_active = TRUE ");
+            sql.append("AND p.is_active = TRUE AND u.role = 'SELLER' ");
         }
         if (categoryId != null) {
             sql.append("AND p.category_id = ? ");

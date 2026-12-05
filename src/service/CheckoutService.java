@@ -183,7 +183,9 @@ public class CheckoutService {
     }
 
     private LockedProduct lockAndValidateProduct(Connection conn, int productId, int quantity) throws SQLException {
-        String sql = "SELECT product_id, name, price, vat_rate, stock, is_active FROM products WHERE product_id = ? FOR UPDATE";
+        String sql = "SELECT product_id, name, price, vat_rate, stock, "
+                + "(is_active = 1 AND EXISTS (SELECT 1 FROM users u WHERE u.user_id = products.seller_id AND u.role = 'SELLER')) AS is_active "
+                + "FROM products WHERE product_id = ? FOR UPDATE";
         try (PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, productId);
             try (ResultSet rs = stmt.executeQuery()) {

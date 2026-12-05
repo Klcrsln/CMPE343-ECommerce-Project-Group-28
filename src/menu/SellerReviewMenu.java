@@ -115,4 +115,84 @@ final class SellerReviewMenu {
                 ConsoleUI.error("Invalid choice. Please select 1, 2, or 0.");
         }
     }
+
+    /**
+     * Displays approved sellers and allows an administrator to demote a seller back to a regular customer.
+     *
+     * @param admin signed-in administrator
+     * @param service seller application service
+     */
+    static void showRevoke(User admin, SellerApplicationService service) {
+        try {
+            while (true) {
+                ConsoleUI.page("Manage Sellers", "Home > Admin Panel > Revoke Seller Role");
+                List<SellerApplication> sellers = service.listApprovedSellers(admin);
+
+                if (sellers.isEmpty()) {
+                    ConsoleUI.emptyState(
+                            "No active sellers found.",
+                            "There are currently no approved seller accounts to demote."
+                    );
+                    InputHandler.waitForEnter();
+                    return;
+                }
+
+                renderSellersTable(sellers);
+                System.out.println();
+
+                int userId = InputHandler.readInt("Enter Seller User ID to demote to Customer (0 to return): ");
+                if (userId == 0) {
+                    return;
+                }
+
+                SellerApplication selected = sellers.stream()
+                        .filter(s -> s.getUserId() == userId)
+                        .findFirst().orElse(null);
+                if (selected == null) {
+                    ConsoleUI.error("Please select a Seller User ID shown in the table above.");
+                    continue;
+                }
+
+                ConsoleUI.section("Demote Seller: " + selected.getFullName() + " (@" + selected.getUsername() + ")");
+                if (InputHandler.readYesNo("Demote @" + selected.getUsername() + " from SELLER to CUSTOMER? (y/n): ")) {
+                    if (service.revokeSeller(admin, selected)) {
+                        ConsoleUI.success("Demoted @" + selected.getUsername() + " back to a regular CUSTOMER.");
+                    } else {
+                        ConsoleUI.error("The seller account changed concurrently. No change was saved.");
+                    }
+                } else {
+                    ConsoleUI.info("Operation cancelled.");
+                }
+            }
+        } catch (SQLException e) {
+            ConsoleUI.error("Could not update seller role due to a database error.");
+            InputHandler.waitForEnter();
+        }
+    }
+
+    private static void renderSellersTable(List<SellerApplication> sellers) {
+        int inner = ConsoleUI.PAGE_WIDTH - 2;
+        System.out.println(ConsoleUI.MUTED + "┌" + "─".repeat(inner) + "┐" + ConsoleUI.RESET);
+        String header = "  "
+                + ConsoleUI.fit("User ID", 10) + " │ "
+                + ConsoleUI.fit("Username", 22) + " │ "
+                + ConsoleUI.fit("Full Name", 36) + " │ "
+                + "Current Role";
+        System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
+                + ConsoleUI.CYAN + ConsoleUI.BOLD + ConsoleUI.fit(header, inner) + ConsoleUI.RESET
+                + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
+        System.out.println(ConsoleUI.MUTED + "├" + "─".repeat(inner) + "┤" + ConsoleUI.RESET);
+
+        for (SellerApplication s : sellers) {
+            String row = "  "
+                    + ConsoleUI.BRAND + ConsoleUI.BOLD + ConsoleUI.fit("#" + s.getUserId(), 10) + ConsoleUI.RESET
+                    + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + ConsoleUI.fit("@" + s.getUsername(), 22)
+                    + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + ConsoleUI.BOLD + ConsoleUI.fit(s.getFullName(), 36) + ConsoleUI.RESET
+                    + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + ConsoleUI.MAGENTA + ConsoleUI.BOLD + "[SELLER]" + ConsoleUI.RESET;
+            System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
+                    + ConsoleUI.fit(row, inner)
+                    + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
+        }
+        System.out.println(ConsoleUI.MUTED + "└" + "─".repeat(inner) + "┘" + ConsoleUI.RESET);
+    }
 }

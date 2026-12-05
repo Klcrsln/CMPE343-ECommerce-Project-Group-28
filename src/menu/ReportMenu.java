@@ -237,7 +237,7 @@ final class ReportMenu {
             if (last == null) {
                 ConsoleUI.emptyState(
                         "No undoable administrative actions found.",
-                        "Your most recent seller approval or rejection can be reverted from this page."
+                        "Your most recent seller approval, rejection or role revocation can be reverted from this page."
                 );
                 InputHandler.waitForEnter();
                 return;
@@ -265,7 +265,8 @@ final class ReportMenu {
                 return;
             }
             if (adminActionDAO.undo(admin.getUserId(), last)) {
-                ConsoleUI.success("Action reverted! @" + last.getTargetUsername() + "'s application is PENDING again.");
+                ConsoleUI.success("Action reverted! @" + last.getTargetUsername()
+                        + " restored to " + last.getOldRole() + " (" + last.getOldStatus() + ").");
             } else {
                 ConsoleUI.error("Target account changed since this action, so it can no longer be undone.");
             }

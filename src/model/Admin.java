@@ -36,6 +36,7 @@ public class Admin extends Customer {
     public List<String> getMenuOptions() {
         List<String> options = getBaseShoppingOptions();
         options.add("Review Seller Applications");
+        options.add("Revoke Seller Role");
         options.add("Undo My Last Admin Action");
         options.add("View All Users");
         options.add("View All Products");

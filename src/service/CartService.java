@@ -205,7 +205,8 @@ public class CartService {
     }
 
     private int getProductStock(Connection conn, int productId) throws SQLException {
-        String sql = "SELECT stock FROM products WHERE product_id = ? AND is_active = TRUE";
+        String sql = "SELECT p.stock FROM products p JOIN users u ON u.user_id = p.seller_id "
+                + "WHERE p.product_id = ? AND p.is_active = TRUE AND u.role = 'SELLER'";
         try (PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, productId);
             try (ResultSet rs = stmt.executeQuery()) {

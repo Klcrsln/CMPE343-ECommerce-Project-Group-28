@@ -10,9 +10,10 @@ public class CartDAO {
     public List<CartItem> getCartItemsByUserId(Connection conn, int userId) throws SQLException {
         List<CartItem> items = new ArrayList<>();
         String sql = "SELECT c.user_id, c.product_id, c.quantity, " +
-                     "p.name, p.price, p.vat_rate, p.stock, p.is_active " +
+                     "p.name, p.price, p.vat_rate, p.stock, (p.is_active = 1 AND u.role = 'SELLER') AS is_active " +
                      "FROM cart_items c " +
                      "JOIN products p ON c.product_id = p.product_id " +
+                     "JOIN users u ON p.seller_id = u.user_id " +
                      "WHERE c.user_id = ? " +
                      "ORDER BY c.product_id ASC";
 

@@ -77,6 +77,33 @@ public class SellerApplicationService {
     }
 
     /**
+     * Lists approved sellers that an administrator may demote back to customer.
+     *
+     * @param admin authenticated administrator
+     * @return approved sellers
+     * @throws IllegalArgumentException if the signed-in user is not an admin
+     * @throws SQLException if the sellers cannot be read
+     */
+    public List<SellerApplication> listApprovedSellers(User admin) throws SQLException {
+        requireAdmin(admin);
+        return applicationDAO.findApprovedSellers(admin.getUserId());
+    }
+
+    /**
+     * Demotes an approved seller back to a normal customer account.
+     *
+     * @param admin authenticated administrator
+     * @param seller selected seller from the approved list
+     * @return true if the seller role was revoked
+     * @throws IllegalArgumentException if the signed-in user is not an admin
+     * @throws SQLException if the update cannot be saved
+     */
+    public boolean revokeSeller(User admin, SellerApplication seller) throws SQLException {
+        requireAdmin(admin);
+        return applicationDAO.revokeSeller(admin.getUserId(), seller);
+    }
+
+    /**
      * Rejects missing users and users outside the admin role.
      */
     private void requireAdmin(User user) {
