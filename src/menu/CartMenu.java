@@ -54,6 +54,7 @@ public final class CartMenu {
                 boolean firstOrder = checkoutService.isFirstOrder(userId);
 
                 renderShippingBanner(subtotal, firstOrder);
+                renderStockAlerts(items);
                 renderCartTable(items);
                 System.out.println();
                 checkoutService.quote(subtotal, vat, null, firstOrder).print();
@@ -135,37 +136,56 @@ public final class CartMenu {
         System.out.println(ConsoleUI.MUTED + "└" + "─".repeat(inner) + "┘" + ConsoleUI.RESET);
     }
 
+    private static void renderStockAlerts(List<CartItem> items) {
+        for (CartItem item : items) {
+            if (!item.isActive()) {
+                ConsoleUI.error("\"" + item.getProductName() + "\" (#" + item.getProductId()
+                        + ") is no longer sold. Remove it before checkout.");
+            } else if (item.getQuantity() > item.getAvailableStock()) {
+                ConsoleUI.error("Stock changed for \"" + item.getProductName() + "\" (#" + item.getProductId()
+                        + "): in bag " + item.getQuantity() + ", available " + item.getAvailableStock()
+                        + ". Update quantity or remove it.");
+            }
+        }
+    }
+
     private static void renderCartTable(List<CartItem> items) {
         int inner = ConsoleUI.PAGE_WIDTH - 2;
         System.out.println(ConsoleUI.MUTED + "┌" + "─".repeat(inner) + "┐" + ConsoleUI.RESET);
         String header = "  "
                 + ConsoleUI.fit("ID", 6) + " │ "
-                + ConsoleUI.fit("Product Name", 48) + " │ "
+                + ConsoleUI.fit("Product Name", 38) + " │ "
                 + ConsoleUI.fit("Qty", 6) + " │ "
-                + ConsoleUI.fitRight("Unit Price", 14) + " │ "
-                + ConsoleUI.fit("VAT", 6) + " │ "
-                + ConsoleUI.fitRight("Line Subtotal", 16);
+                + ConsoleUI.fit("Stock", 9) + " │ "
+                + ConsoleUI.fitRight("Unit Price", 13) + " │ "
+                + ConsoleUI.fit("VAT", 5) + " │ "
+                + ConsoleUI.fitRight("Line Subtotal", 15);
         System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
                 + ConsoleUI.CYAN + ConsoleUI.BOLD + ConsoleUI.fit(header, inner) + ConsoleUI.RESET
                 + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
         System.out.println(ConsoleUI.MUTED + "├" + "─".repeat(inner) + "┤" + ConsoleUI.RESET);
 
         for (CartItem item : items) {
-            String rawName = item.getProductName() + (item.isActive() ? "" : " [NO LONGER SOLD]");
-            String nameCell = item.isActive()
-                    ? ConsoleUI.BOLD + ConsoleUI.fit(rawName, 48) + ConsoleUI.RESET
-                    : ConsoleUI.RED + ConsoleUI.BOLD + ConsoleUI.fit(rawName, 48) + ConsoleUI.RESET;
+            boolean outOrShort = !item.isActive() || item.getQuantity() > item.getAvailableStock();
+            String rawName = item.getProductName() + (item.isActive() ? "" : " [INACTIVE]");
+            String nameCell = outOrShort
+                    ? ConsoleUI.RED + ConsoleUI.BOLD + ConsoleUI.fit(rawName, 38) + ConsoleUI.RESET
+                    : ConsoleUI.BOLD + ConsoleUI.fit(rawName, 38) + ConsoleUI.RESET;
+            String stockCell = outOrShort
+                    ? ConsoleUI.RED + ConsoleUI.BOLD + ConsoleUI.fit(item.getAvailableStock() + " left!", 9) + ConsoleUI.RESET
+                    : ConsoleUI.GREEN + ConsoleUI.fit(item.getAvailableStock() + " pcs", 9) + ConsoleUI.RESET;
             BigDecimal lineSub = cartService.calculateLineSubtotal(item.getUnitPrice(), item.getQuantity());
 
             String row = "  "
                     + ConsoleUI.BRAND + ConsoleUI.BOLD + ConsoleUI.fit("#" + item.getProductId(), 6) + ConsoleUI.RESET
                     + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + nameCell
                     + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + ConsoleUI.fit("x" + item.getQuantity(), 6)
-                    + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + ConsoleUI.fitRight(String.format("%.2f TL", item.getUnitPrice()), 14)
+                    + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + stockCell
+                    + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + ConsoleUI.fitRight(String.format("%.2f TL", item.getUnitPrice()), 13)
                     + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + ConsoleUI.MUTED
-                    + ConsoleUI.fit("%" + item.getVatRate().stripTrailingZeros().toPlainString(), 6) + ConsoleUI.RESET
+                    + ConsoleUI.fit("%" + item.getVatRate().stripTrailingZeros().toPlainString(), 5) + ConsoleUI.RESET
                     + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + ConsoleUI.GREEN + ConsoleUI.BOLD
-                    + ConsoleUI.fitRight(String.format("%.2f TL", lineSub), 16) + ConsoleUI.RESET;
+                    + ConsoleUI.fitRight(String.format("%.2f TL", lineSub), 15) + ConsoleUI.RESET;
             System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
                     + ConsoleUI.fit(row, inner)
                     + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);

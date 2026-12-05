@@ -50,6 +50,15 @@ public final class CheckoutMenu {
                 InputHandler.waitForEnter();
                 return;
             }
+            for (CartItem item : items) {
+                if (item.getQuantity() > item.getAvailableStock()) {
+                    ConsoleUI.error("Insufficient stock for \"" + item.getProductName()
+                            + "\": in cart " + item.getQuantity() + ", available " + item.getAvailableStock()
+                            + ". Please update quantity or remove it in your cart first.");
+                    InputHandler.waitForEnter();
+                    return;
+                }
+            }
 
             BigDecimal subtotal = cartService.calculateSubtotal(items);
             BigDecimal vat = cartService.calculateTotalVat(items);
@@ -75,9 +84,9 @@ public final class CheckoutMenu {
                 return;
             }
 
-            ConsoleAnimations.playOrderProcessing();
             Order order = checkoutService.processCheckout(userId,
                     coupon == null ? null : coupon.getUserCouponId(), address, quote.getTotal());
+            ConsoleAnimations.playOrderProcessing();
 
             ConsoleUI.page("Order Confirmed", "Home > Storefront > Order #" + order.getOrderId());
             renderCheckoutSteps(3);
