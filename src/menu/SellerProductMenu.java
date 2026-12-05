@@ -66,48 +66,131 @@ final class SellerProductMenu {
         }
     }
 
-    private static int chooseCategory() throws SQLException {
+    private static int chooseCategory(Integer defaultId) throws SQLException {
         Map<Integer, String> categories = productService.categories();
         System.out.println();
+        for (Map.Entry<Integer, String> e : categories.entrySet()) {
+            ConsoleUI.menuOption(e.getKey(), e.getValue());
+        }
         while (true) {
-            for (Map.Entry<Integer, String> e : categories.entrySet()) {
-                ConsoleUI.menuOption(e.getKey(), e.getValue());
+            String prompt = defaultId == null
+                    ? "Select Category ID: "
+                    : "Select Category ID [" + defaultId + " = " + categories.get(defaultId) + "] (blank = keep): ";
+            String raw = InputHandler.readString(prompt);
+            if (raw.isEmpty() && defaultId != null) {
+                return defaultId;
             }
-            int id = InputHandler.readInt("Select Category ID: ");
-            if (categories.containsKey(id)) {
-                return id;
+            try {
+                int id = Integer.parseInt(raw);
+                if (categories.containsKey(id)) {
+                    return id;
+                }
+            } catch (NumberFormatException ignored) {
             }
             ConsoleUI.error("Please choose one of the listed category IDs.");
         }
     }
 
-    private static String readCondition() {
+    private static String readCondition(String defaultCondition) {
         System.out.println();
         ConsoleUI.menuOption(1, "NEW (Brand New)");
         ConsoleUI.menuOption(2, "SECONDHAND (Pre-Owned)");
         while (true) {
-            int c = InputHandler.readInt("Product Condition (1 or 2): ");
-            if (c == 1) {
+            String prompt = defaultCondition == null
+                    ? "Product Condition (1 or 2): "
+                    : "Product Condition (1 = NEW, 2 = SECONDHAND) [current: " + defaultCondition + "] (blank = keep): ";
+            String raw = InputHandler.readString(prompt);
+            if (raw.isEmpty() && defaultCondition != null) {
+                return defaultCondition;
+            }
+            if ("1".equals(raw)) {
                 return "NEW";
             }
-            if (c == 2) {
+            if ("2".equals(raw)) {
                 return "SECONDHAND";
             }
             ConsoleUI.error("Please enter 1 for NEW or 2 for SECONDHAND.");
         }
     }
 
+    private static double readValidPrice(Double defaultPrice) {
+        while (true) {
+            String prompt = defaultPrice == null
+                    ? "Unit Price in TL (excl. VAT, > 0): "
+                    : "Price in TL [current: " + defaultPrice + "] (blank = keep): ";
+            String raw = InputHandler.readString(prompt).replace(',', '.');
+            if (raw.isEmpty() && defaultPrice != null) {
+                return defaultPrice;
+            }
+            try {
+                double val = Double.parseDouble(raw);
+                if (!Double.isNaN(val) && !Double.isInfinite(val) && val >= 0.01 && val <= 99999999.99) {
+                    return val;
+                }
+            } catch (NumberFormatException ignored) {
+            }
+            ConsoleUI.error("Price must be a valid number between 0.01 and 99,999,999.99 TL.");
+        }
+    }
+
+    private static double readValidVat(Double defaultVat) {
+        while (true) {
+            String prompt = defaultVat == null
+                    ? "VAT Rate % (0–100): "
+                    : "VAT Rate % [current: " + defaultVat + "] (blank = keep): ";
+            String raw = InputHandler.readString(prompt).replace(',', '.');
+            if (raw.isEmpty() && defaultVat != null) {
+                return defaultVat;
+            }
+            try {
+                double val = Double.parseDouble(raw);
+                if (!Double.isNaN(val) && !Double.isInfinite(val) && val >= 0 && val <= 100) {
+                    return val;
+                }
+            } catch (NumberFormatException ignored) {
+            }
+            ConsoleUI.error("VAT rate must be between 0 and 100.");
+        }
+    }
+
+    private static int readValidStock(Integer defaultStock) {
+        while (true) {
+            String prompt = defaultStock == null
+                    ? "Stock Quantity (>= 0): "
+                    : "Stock Quantity [current: " + defaultStock + "] (blank = keep): ";
+            String raw = InputHandler.readString(prompt);
+            if (raw.isEmpty() && defaultStock != null) {
+                return defaultStock;
+            }
+            try {
+                int val = Integer.parseInt(raw);
+                if (val >= 0) {
+                    return val;
+                }
+            } catch (NumberFormatException ignored) {
+            }
+            ConsoleUI.error("Stock must be a non-negative integer (0 or more).");
+        }
+    }
+
     private static void add(User seller) throws SQLException {
         ConsoleUI.section("New Product Listing  (Leave name blank to cancel)");
-        String name = InputHandler.readString("Product Name: ");
-        if (name.isEmpty()) {
-            return;
+        String name;
+        while (true) {
+            name = InputHandler.readString("Product Name: ");
+            if (name.isEmpty()) {
+                return;
+            }
+            if (name.length() <= 150) {
+                break;
+            }
+            ConsoleUI.error("Product name must be at most 150 characters.");
         }
-        int category = chooseCategory();
-        double price = InputHandler.readDouble("Unit Price in TL (excl. VAT, > 0): ");
-        String condition = readCondition();
-        double vat = InputHandler.readDouble("VAT Rate % (0–100): ");
-        int stock = InputHandler.readInt("Initial Stock Quantity (>= 0): ");
+        int category = chooseCategory(null);
+        double price = readValidPrice(null);
+        String condition = readCondition(null);
+        double vat = readValidVat(null);
+        int stock = readValidStock(null);
         try {
             int id = productService.add(seller.getUserId(), category, name, price, condition, vat, stock);
             ConsoleUI.success("Published \"" + name + "\" with Product ID #" + id + "!");
@@ -127,15 +210,23 @@ final class SellerProductMenu {
             return;
         }
         ConsoleUI.section("Editing Product #" + id + " — " + current.getName());
-        String name = InputHandler.readString("Name [" + current.getName() + "] (blank = keep): ");
-        if (name.isEmpty()) {
-            name = current.getName();
+        String name;
+        while (true) {
+            name = InputHandler.readString("Name [" + current.getName() + "] (blank = keep): ");
+            if (name.isEmpty()) {
+                name = current.getName();
+                break;
+            }
+            if (name.length() <= 150) {
+                break;
+            }
+            ConsoleUI.error("Product name must be at most 150 characters.");
         }
-        int category = chooseCategory();
-        double price = InputHandler.readDouble("Price in TL [current: " + current.getPrice() + "] (> 0): ");
-        String condition = readCondition();
-        double vat = InputHandler.readDouble("VAT Rate % [current: " + current.getVatRate() + "] (0–100): ");
-        int stock = InputHandler.readInt("Stock Quantity [current: " + current.getStock() + "] (>= 0): ");
+        int category = chooseCategory(current.getCategoryId());
+        double price = readValidPrice(current.getPrice().doubleValue());
+        String condition = readCondition(current.getCondition());
+        double vat = readValidVat(current.getVatRate().doubleValue());
+        int stock = readValidStock(current.getStock());
         try {
             if (productService.update(seller.getUserId(), id, category, name, price, condition, vat, stock)) {
                 ConsoleUI.success("Product #" + id + " (\"" + name + "\") updated successfully.");

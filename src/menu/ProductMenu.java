@@ -283,10 +283,24 @@ final class ProductMenu {
         if (id == 0) {
             return;
         }
-        int qty = InputHandler.readInt("Quantity: ");
+        if (id < 0) {
+            ConsoleUI.error("Please enter a valid positive Product ID.");
+            return;
+        }
         try {
+            Product product = productService.findActiveById(id);
+            if (product == null) {
+                ConsoleUI.error("Product #" + id + " was not found or is no longer available.");
+                return;
+            }
+            if (product.getStock() <= 0) {
+                ConsoleUI.error("\"" + product.getName() + "\" is currently out of stock.");
+                return;
+            }
+            int qty = InputHandler.readPositiveInt(
+                    "Quantity for \"" + product.getName() + "\" (available: " + product.getStock() + "): ");
             cartService.addToCart(user.getUserId(), id, qty);
-            ConsoleUI.success("Added " + qty + "x Product #" + id + " to your shopping cart!");
+            ConsoleUI.success("Added " + qty + "x \"" + product.getName() + "\" (#" + id + ") to your shopping cart!");
         } catch (Exception e) {
             ConsoleUI.error(e.getMessage());
         }
@@ -297,13 +311,34 @@ final class ProductMenu {
         if (id == 0) {
             return;
         }
+        if (id < 0) {
+            ConsoleUI.error("Please enter a valid positive Product ID.");
+            return;
+        }
         try {
             if (!productService.hasPurchased(user.getUserId(), id)) {
                 ConsoleUI.error("You have not purchased Product #" + id + ". You can only rate purchased products.");
                 return;
             }
-            int score = InputHandler.readInt("Star Rating (1–5): ");
-            String comment = InputHandler.readString("Written Review (optional, press Enter to skip): ");
+            int score;
+            while (true) {
+                score = InputHandler.readInt("Star Rating (1–5, or 0 to cancel): ");
+                if (score == 0) {
+                    return;
+                }
+                if (score >= 1 && score <= 5) {
+                    break;
+                }
+                ConsoleUI.error("Rating must be between 1 and 5.");
+            }
+            String comment;
+            while (true) {
+                comment = InputHandler.readString("Written Review (optional, max 500 chars, Enter to skip): ");
+                if (comment.length() <= 500) {
+                    break;
+                }
+                ConsoleUI.error("Comment can be at most 500 characters.");
+            }
             if (productService.rate(user.getUserId(), id, score, comment)) {
                 ConsoleUI.success("Thank you! Your " + score + "-star review has been published.");
             } else {

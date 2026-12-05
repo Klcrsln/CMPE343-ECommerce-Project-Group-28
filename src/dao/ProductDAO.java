@@ -107,6 +107,25 @@ public class ProductDAO {
     }
 
     /**
+     * Finds a single active storefront product by its ID.
+     *
+     * @param productId product ID
+     * @return matching active product, or {@code null} if not found or inactive
+     * @throws SQLException on database failure
+     */
+    public Product findActiveById(int productId) throws SQLException {
+        String sql = SELECT + "WHERE p.product_id = ? AND p.is_active = TRUE "
+                + "AND u.role = 'SELLER' AND u.seller_status = 'APPROVED'";
+        try (Connection c = DatabaseConnection.getConnection();
+             PreparedStatement s = c.prepareStatement(sql)) {
+            s.setInt(1, productId);
+            try (ResultSet r = s.executeQuery()) {
+                return r.next() ? map(r) : null;
+            }
+        }
+    }
+
+    /**
      * Inserts a new product for a seller.
      *
      * @param sellerId seller's user ID

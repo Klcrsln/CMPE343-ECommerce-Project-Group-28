@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -64,6 +65,20 @@ public class ProductService {
     }
 
     /**
+     * Finds a single active product by ID, or returns {@code null} if unavailable.
+     *
+     * @param productId product ID
+     * @return active product or {@code null}
+     * @throws SQLException on database failure
+     */
+    public Product findActiveById(int productId) throws SQLException {
+        if (productId <= 0) {
+            return null;
+        }
+        return dao.findActiveById(productId);
+    }
+
+    /**
      * Adds a product after validating every field.
      *
      * @param sellerId seller's user ID
@@ -80,7 +95,7 @@ public class ProductService {
     public int add(int sellerId, int categoryId, String name, double price, String condition,
                    double vat, int stock) throws SQLException {
         validate(name, price, condition, vat, stock);
-        return dao.insert(sellerId, categoryId, name.trim(), money(price), condition.toUpperCase(),
+        return dao.insert(sellerId, categoryId, name.trim(), money(price), condition.toUpperCase(Locale.ROOT),
                 money(vat), stock);
     }
 
@@ -103,7 +118,7 @@ public class ProductService {
                           String condition, double vat, int stock) throws SQLException {
         validate(name, price, condition, vat, stock);
         return dao.update(sellerId, productId, categoryId, name.trim(), money(price),
-                condition.toUpperCase(), money(vat), stock);
+                condition.toUpperCase(Locale.ROOT), money(vat), stock);
     }
 
     /**

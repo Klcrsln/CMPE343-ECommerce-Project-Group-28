@@ -50,7 +50,8 @@ public class CartService {
 
             long totalRequested = (long) currentInCart + (long) quantity;
             if (totalRequested > Integer.MAX_VALUE || totalRequested > stock) {
-                throw new IllegalStateException("Insufficient stock! Available stock: " + stock);
+                String inCartNote = currentInCart > 0 ? " (already in your cart: " + currentInCart + ")" : "";
+                throw new IllegalStateException("Insufficient stock! Available stock: " + stock + inCartNote);
             }
 
             boolean affected = cartDAO.addOrUpdateItem(conn, userId, productId, quantity);
