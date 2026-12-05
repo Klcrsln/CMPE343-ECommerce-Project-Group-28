@@ -63,7 +63,7 @@ public final class ConsoleAnimations {
         System.out.println();
         System.out.println(padLeft + BRAND + "╔" + heavy + "╗" + RESET);
         System.out.println(padLeft + BRAND + "║" + RESET
-                + splitRow("  " + BRAND + BOLD + "● ● ●" + RESET + MUTED + "   https://hepsitrend.store" + RESET,
+                + splitRow("  " + BRAND + BOLD + "● ● ●" + RESET + MUTED + "   HEPSITREND" + RESET,
                 GREEN + "● Secure Storefront  " + RESET, inner)
                 + BRAND + "║" + RESET);
         System.out.println(padLeft + BRAND + "╠" + "─".repeat(inner) + "╣" + RESET);
@@ -255,7 +255,7 @@ public final class ConsoleAnimations {
                 System.out.println(pad + BRAND + "║" + RESET + center(bar, inner) + BRAND + "║" + RESET);
                 System.out.println(pad + BRAND + "║" + RESET + " ".repeat(inner) + BRAND + "║" + RESET);
                 System.out.println(pad + BRAND + "║" + RESET
-                        + center(CYAN + "See you again soon at https://hepsitrend.store!" + RESET, inner)
+                        + center(CYAN + "See you again soon at HepsiTrend!" + RESET, inner)
                         + BRAND + "║" + RESET);
                 System.out.println(pad + BRAND + "║" + RESET + " ".repeat(inner) + BRAND + "║" + RESET);
                 System.out.println(pad + BRAND + "╚" + "═".repeat(inner) + "╝" + RESET);

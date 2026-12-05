@@ -297,9 +297,13 @@ final class ProductMenu {
         if (id == 0) {
             return;
         }
-        int score = InputHandler.readInt("Star Rating (1–5): ");
-        String comment = InputHandler.readString("Written Review (optional, press Enter to skip): ");
         try {
+            if (!productService.hasPurchased(user.getUserId(), id)) {
+                ConsoleUI.error("You have not purchased Product #" + id + ". You can only rate purchased products.");
+                return;
+            }
+            int score = InputHandler.readInt("Star Rating (1–5): ");
+            String comment = InputHandler.readString("Written Review (optional, press Enter to skip): ");
             if (productService.rate(user.getUserId(), id, score, comment)) {
                 ConsoleUI.success("Thank you! Your " + score + "-star review has been published.");
             } else {

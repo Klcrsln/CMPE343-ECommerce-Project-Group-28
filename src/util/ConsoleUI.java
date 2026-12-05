@@ -142,7 +142,7 @@ public final class ConsoleUI {
         clearScreen();
         int inner = PAGE_WIDTH - 2;
         String brandLeft = "  " + BRAND + BOLD + "✦ HEPSITREND" + RESET
-                + MUTED + "  │  " + RESET + BLUE + "https://hepsitrend.store" + RESET;
+                + MUTED + "  │  Online Marketplace" + RESET;
 
         String sessionRight;
         if (currentUser != null) {

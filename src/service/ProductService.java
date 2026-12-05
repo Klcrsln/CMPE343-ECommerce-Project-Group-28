@@ -119,6 +119,21 @@ public class ProductService {
     }
 
     /**
+     * Checks whether the user has purchased the specified product and is eligible to rate it.
+     *
+     * @param userId buyer's user ID
+     * @param productId product ID to check
+     * @return true if the user has purchased the product
+     * @throws SQLException on database failure
+     */
+    public boolean hasPurchased(int userId, int productId) throws SQLException {
+        if (productId <= 0) {
+            return false;
+        }
+        return dao.hasPurchased(userId, productId);
+    }
+
+    /**
      * Rates a purchased product with a score from 1 to 5.
      *
      * @param userId buyer's user ID
