@@ -83,6 +83,52 @@ public class AuthService {
         return createdUser;
     }
 
+    /**
+     * Validates a username's format and checks that it is not already taken.
+     *
+     * @param username candidate username
+     * @throws IllegalArgumentException if format is invalid or username exists
+     * @throws SQLException on database failure
+     */
+    public void checkUsernameAvailable(String username) throws SQLException {
+        if (username == null || !USERNAME_PATTERN.matcher(username.trim()).matches()) {
+            throw new IllegalArgumentException(
+                    "Username must be 3-50 characters and use only letters, numbers, '.', '_' or '-'.");
+        }
+        if (userDAO.usernameExists(username.trim())) {
+            throw new IllegalArgumentException("That username is already in use.");
+        }
+    }
+
+    /**
+     * Validates password length and non-blank constraints.
+     *
+     * @param password candidate password
+     * @throws IllegalArgumentException if empty or exceeding 72 UTF-8 bytes
+     */
+    public void validatePassword(String password) {
+        if (password == null || password.isBlank()) {
+            throw new IllegalArgumentException("Password cannot be empty.");
+        }
+        if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new IllegalArgumentException("Password cannot exceed 72 UTF-8 bytes.");
+        }
+    }
+
+    /**
+     * Validates an email address's format and checks that it is not already registered.
+     *
+     * @param email candidate email
+     * @throws IllegalArgumentException if format is invalid or email exists
+     * @throws SQLException on database failure
+     */
+    public void checkEmailAvailable(String email) throws SQLException {
+        ProfileValidator.validateEmail(email);
+        if (userDAO.emailExists(email.trim())) {
+            throw new IllegalArgumentException("That email address is already in use.");
+        }
+    }
+
     private void validateRegistration(String username, String password,
                                       String name, String surname, String email) {
         if (username == null || !USERNAME_PATTERN.matcher(username.trim()).matches()) {

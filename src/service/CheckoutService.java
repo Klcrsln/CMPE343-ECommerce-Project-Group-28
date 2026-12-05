@@ -120,7 +120,11 @@ public class CheckoutService {
                     item.setQuantity(cartItem.getQuantity());
                     item.setUnitPriceSnapshot(product.price);
                     item.setVatRateSnapshot(product.vatRate);
-                    item.setLineTotal(lineSubtotal.add(lineVat).setScale(2, RoundingMode.HALF_UP));
+                    BigDecimal lineTotal = lineSubtotal.add(lineVat).setScale(2, RoundingMode.HALF_UP);
+                    if (lineTotal.compareTo(MAX_ORDER_AMOUNT) > 0) {
+                        throw new IllegalStateException("Line total for " + product.name + " exceeds the maximum supported amount.");
+                    }
+                    item.setLineTotal(lineTotal);
                     orderItems.add(item);
                 }
                 subtotal = subtotal.setScale(2, RoundingMode.HALF_UP);
@@ -136,7 +140,9 @@ public class CheckoutService {
                 }
 
                 PriceQuote quote = quote(subtotal, vat, coupon, firstOrder);
-                if (subtotal.compareTo(MAX_ORDER_AMOUNT) > 0 || quote.getTotal().compareTo(MAX_ORDER_AMOUNT) > 0) {
+                if (subtotal.compareTo(MAX_ORDER_AMOUNT) > 0
+                        || vat.compareTo(MAX_ORDER_AMOUNT) > 0
+                        || quote.getTotal().compareTo(MAX_ORDER_AMOUNT) > 0) {
                     throw new IllegalStateException("Order total exceeds the maximum supported amount.");
                 }
                 if (quote.getTotal().compareTo(expectedTotal) != 0) {

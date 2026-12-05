@@ -10,6 +10,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
@@ -162,7 +163,7 @@ public final class ConsoleUI {
         System.out.println(BRAND + "║" + RESET + splitRow(brandLeft, sessionRight, inner) + BRAND + "║" + RESET);
         System.out.println(BRAND + "╠" + "─".repeat(inner) + "╣" + RESET);
         System.out.println(BRAND + "║" + RESET
-                + splitRow("  " + formatBreadcrumb(breadcrumb), BRAND + BOLD + "▸ " + pageTitle.toUpperCase() + "  " + RESET, inner)
+                + splitRow("  " + formatBreadcrumb(breadcrumb), BRAND + BOLD + "▸ " + pageTitle.toUpperCase(Locale.ROOT) + "  " + RESET, inner)
                 + BRAND + "║" + RESET);
         System.out.println(BRAND + "╚" + "═".repeat(inner) + "╝" + RESET);
         renderPendingToastIfFresh();
@@ -183,7 +184,7 @@ public final class ConsoleUI {
      * @param heading section heading text
      */
     public static void section(String heading) {
-        String label = " ✦ " + heading.toUpperCase() + " ";
+        String label = " ✦ " + heading.toUpperCase(Locale.ROOT) + " ";
         System.out.println();
         System.out.println(MUTED + "──" + RESET + CYAN + BOLD + label + RESET
                 + MUTED + "─".repeat(Math.max(4, PAGE_WIDTH - label.length() - 4)) + RESET);
@@ -215,7 +216,7 @@ public final class ConsoleUI {
         int navWidth = PAGE_WIDTH - treeWidth - gap;
         int inner = navWidth - 2;
         int colWidth = (inner - 6) / 2;
-        String headerTag = "─ " + heading.toUpperCase() + " ";
+        String headerTag = "─ " + heading.toUpperCase(Locale.ROOT) + " ";
 
         String[] treeLines = ConsoleAnimations.nextTreeCard();
         int optionRows = (options.size() + 1) / 2;
@@ -401,7 +402,9 @@ public final class ConsoleUI {
         int cartQty = 0, spins = 0;
         String sql = "SELECT "
                 + "(SELECT COALESCE(SUM(ci.quantity), 0) FROM cart_items ci "
-                + " JOIN products p ON p.product_id = ci.product_id WHERE ci.user_id = ? AND p.is_active = 1) AS cart_qty, "
+                + " JOIN products p ON p.product_id = ci.product_id "
+                + " JOIN users u ON u.user_id = p.seller_id "
+                + " WHERE ci.user_id = ? AND p.is_active = 1 AND u.role = 'SELLER') AS cart_qty, "
                 + "(SELECT COUNT(*) FROM orders o WHERE o.user_id = ? AND o.wheel_spun = 0) AS spins";
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {

@@ -78,8 +78,20 @@ public final class CheckoutMenu {
             quote.print();
             System.out.println();
 
-            String address = InputHandler.readString("Delivery Address (leave blank to cancel): ");
-            if (address.isEmpty() || !InputHandler.readYesNo("Place order now with Cash on Delivery? (y/n): ")) {
+            String address;
+            while (true) {
+                address = InputHandler.readString("Delivery Address (leave blank to cancel): ")
+                        .replaceAll("\\s+", " ").trim();
+                if (address.isEmpty()) {
+                    ConsoleUI.info("Checkout cancelled. Returning to your shopping bag.");
+                    return;
+                }
+                if (address.length() <= 500) {
+                    break;
+                }
+                ConsoleUI.error("Delivery address can be at most 500 characters.");
+            }
+            if (!InputHandler.readYesNo("Place order now with Cash on Delivery? (y/n): ")) {
                 ConsoleUI.info("Checkout cancelled. Returning to your shopping bag.");
                 return;
             }

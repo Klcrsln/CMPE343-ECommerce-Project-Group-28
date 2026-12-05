@@ -107,8 +107,10 @@ public class ReportDAO {
         m.put("Admins", scalar("SELECT COUNT(*) FROM users WHERE role = 'ADMIN'", null));
         m.put("Pending seller applications",
                 scalar("SELECT COUNT(*) FROM users WHERE seller_status = 'PENDING'", null));
-        m.put("Active products", scalar("SELECT COUNT(*) FROM products WHERE is_active = TRUE", null));
-        m.put("Total stock units", scalar("SELECT COALESCE(SUM(stock),0) FROM products WHERE is_active = TRUE", null));
+        m.put("Active products", scalar(
+                "SELECT COUNT(*) FROM products p JOIN users u ON u.user_id = p.seller_id WHERE p.is_active = TRUE AND u.role = 'SELLER'", null));
+        m.put("Total stock units", scalar(
+                "SELECT COALESCE(SUM(p.stock),0) FROM products p JOIN users u ON u.user_id = p.seller_id WHERE p.is_active = TRUE AND u.role = 'SELLER'", null));
         m.put("Completed orders", scalar("SELECT COUNT(*) FROM orders", null));
         m.put("Units sold", scalar("SELECT COALESCE(SUM(quantity),0) FROM order_items", null));
         m.put("Total revenue (TL)", scalar("SELECT COALESCE(SUM(grand_total),0) FROM orders", null));

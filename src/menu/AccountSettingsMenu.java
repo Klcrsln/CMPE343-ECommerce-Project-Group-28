@@ -5,6 +5,7 @@ import model.User;
 import service.AccountSettingsService;
 import util.ConsoleUI;
 import util.InputHandler;
+import util.ProfileValidator;
 
 import java.sql.SQLException;
 import java.util.Arrays;
@@ -91,9 +92,14 @@ final class AccountSettingsMenu {
 
     private void edit(User user) throws SQLException {
         ConsoleUI.section("Edit Profile  (Leave any field blank to keep current value)");
-        String name = InputHandler.readString("First Name [" + user.getName() + "]: ");
-        String surname = InputHandler.readString("Surname    [" + user.getSurname() + "]: ");
-        String email = InputHandler.readString("Email      [" + user.getEmail() + "]: ");
+        String name = readOptionalValid("First Name [" + user.getName() + "]: ", 1);
+        String surname = readOptionalValid("Surname    [" + user.getSurname() + "]: ", 2);
+        String email = readOptionalValid("Email      [" + user.getEmail() + "]: ", 3);
+
+        if (name.isEmpty() && surname.isEmpty() && email.isEmpty()) {
+            ConsoleUI.info("No profile changes were entered.");
+            return;
+        }
 
         if (InputHandler.readYesNo("Save profile changes? (y/n): ")) {
             try {
@@ -104,6 +110,27 @@ final class AccountSettingsMenu {
                 } else {
                     ConsoleUI.info("No profile changes were entered.");
                 }
+            } catch (IllegalArgumentException e) {
+                ConsoleUI.error(e.getMessage());
+            }
+        }
+    }
+
+    private static String readOptionalValid(String prompt, int kind) {
+        while (true) {
+            String value = InputHandler.readString(prompt);
+            if (value.isEmpty()) {
+                return "";
+            }
+            try {
+                if (kind == 1) {
+                    ProfileValidator.validateName(value);
+                } else if (kind == 2) {
+                    ProfileValidator.validateSurname(value);
+                } else {
+                    ProfileValidator.validateEmail(value);
+                }
+                return value;
             } catch (IllegalArgumentException e) {
                 ConsoleUI.error(e.getMessage());
             }

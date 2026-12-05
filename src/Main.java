@@ -5,6 +5,7 @@ import service.AuthService;
 import util.ConsoleAnimations;
 import util.ConsoleUI;
 import util.InputHandler;
+import util.ProfileValidator;
 import util.TerminalLauncher;
 
 import java.io.FileDescriptor;
@@ -145,17 +146,16 @@ public class Main {
             System.out.println(ConsoleUI.MUTED + "└" + "─".repeat(inner) + "┘" + ConsoleUI.RESET);
             System.out.println();
 
-            String username = InputHandler.readString("Choose Username: ");
-            if (username.isEmpty()) {
-                return;
-            }
-
-            String password = InputHandler.readString("Choose Password: ");
-            String name = InputHandler.readString("First Name: ");
-            String surname = InputHandler.readString("Surname: ");
-            String email = InputHandler.readString("Email Address (e.g. name@example.com): ");
-
             try {
+                String username = promptAvailableUsername();
+                if (username == null) {
+                    return;
+                }
+                String password = promptValidPassword();
+                String name = promptValidField("First Name: ", true);
+                String surname = promptValidField("Surname: ", false);
+                String email = promptAvailableEmail();
+
                 User user = authService.register(username, password, name, surname, email);
                 ConsoleUI.success("Account created! Welcome to HepsiTrend, " + user.getFullName() + "!");
                 RoleMenu.show(user);
@@ -169,6 +169,61 @@ public class Main {
                 ConsoleUI.error("Registration failed due to a database error: " + e.getMessage());
                 InputHandler.waitForEnter();
                 return;
+            }
+        }
+    }
+
+    private static String promptAvailableUsername() throws SQLException {
+        while (true) {
+            String username = InputHandler.readString("Choose Username: ");
+            if (username.isEmpty()) {
+                return null;
+            }
+            try {
+                authService.checkUsernameAvailable(username);
+                return username;
+            } catch (IllegalArgumentException e) {
+                ConsoleUI.error(e.getMessage());
+            }
+        }
+    }
+
+    private static String promptValidPassword() {
+        while (true) {
+            String password = InputHandler.readString("Choose Password: ");
+            try {
+                authService.validatePassword(password);
+                return password;
+            } catch (IllegalArgumentException e) {
+                ConsoleUI.error(e.getMessage());
+            }
+        }
+    }
+
+    private static String promptValidField(String prompt, boolean firstName) {
+        while (true) {
+            String value = InputHandler.readString(prompt);
+            try {
+                if (firstName) {
+                    ProfileValidator.validateName(value);
+                } else {
+                    ProfileValidator.validateSurname(value);
+                }
+                return value;
+            } catch (IllegalArgumentException e) {
+                ConsoleUI.error(e.getMessage());
+            }
+        }
+    }
+
+    private static String promptAvailableEmail() throws SQLException {
+        while (true) {
+            String email = InputHandler.readString("Email Address (e.g. name@example.com): ");
+            try {
+                authService.checkEmailAvailable(email);
+                return email;
+            } catch (IllegalArgumentException e) {
+                ConsoleUI.error(e.getMessage());
             }
         }
     }
