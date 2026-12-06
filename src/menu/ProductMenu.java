@@ -1,6 +1,7 @@
 package menu;
 
 import model.Product;
+import model.Rating;
 import model.User;
 import service.CartService;
 import service.ProductService;
@@ -8,6 +9,7 @@ import util.ConsoleUI;
 import util.InputHandler;
 
 import java.sql.SQLException;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -109,9 +111,9 @@ final class ProductMenu {
                 ? "  Showing 0 products"
                 : String.format("  Showing %d–%d of %d product(s)", fromIdx + 1, toIdx, allProducts.size());
         String pageInfo = totalPages > 1
-                ? ConsoleUI.BRAND + ConsoleUI.BOLD + "« [8] Prev" + ConsoleUI.RESET
+                ? ConsoleUI.BRAND + ConsoleUI.BOLD + "« [9] Prev" + ConsoleUI.RESET
                 + ConsoleUI.MUTED + "   Page " + currentPage + " / " + totalPages + "   " + ConsoleUI.RESET
-                + ConsoleUI.BRAND + ConsoleUI.BOLD + "Next [7] »  " + ConsoleUI.RESET
+                + ConsoleUI.BRAND + ConsoleUI.BOLD + "Next [8] »  " + ConsoleUI.RESET
                 : ConsoleUI.MUTED + "Page 1 / 1  " + ConsoleUI.RESET;
         System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
                 + ConsoleUI.splitRow(countInfo, pageInfo, inner)
@@ -156,7 +158,8 @@ final class ProductMenu {
                         "Sort Products",
                         "Reset All Filters",
                         "Add Product to Cart",
-                        "Rate a Purchased Product"
+                        "Rate a Purchased Product",
+                        "View Product Reviews"
                 ));
                 if (totalPages > 1) {
                     actions.add("Next Page (" + currentPage + "/" + totalPages + ")");
@@ -197,13 +200,16 @@ final class ProductMenu {
                         rate(user);
                         break;
                     case 7:
+                        viewReviews();
+                        break;
+                    case 8:
                         if (totalPages > 1) {
                             currentPage = currentPage < totalPages ? currentPage + 1 : 1;
                         } else {
                             ConsoleUI.error("Invalid choice. Select an option shown above.");
                         }
                         break;
-                    case 8:
+                    case 9:
                         if (totalPages > 1) {
                             currentPage = currentPage > 1 ? currentPage - 1 : totalPages;
                         } else {
@@ -366,5 +372,112 @@ final class ProductMenu {
         } catch (SQLException e) {
             ConsoleUI.error("Could not save the rating: " + e.getMessage());
         }
+    }
+
+    private static void viewReviews() {
+        int id = InputHandler.readInt("Product ID to view reviews (0 to cancel): ");
+        if (id == 0) {
+            return;
+        }
+        if (id < 0) {
+            ConsoleUI.error("Please enter a valid positive Product ID.");
+            return;
+        }
+        try {
+            Product product = productService.findActiveById(id);
+            if (product == null) {
+                ConsoleUI.error("Product #" + id + " was not found or is no longer available.");
+                return;
+            }
+            List<Rating> reviews = productService.getReviews(id);
+            ConsoleUI.page("Product Reviews", "Home > Storefront > Products > Reviews");
+
+            int inner = ConsoleUI.PAGE_WIDTH - 2;
+            String summaryLeft = "  " + ConsoleUI.BRAND + ConsoleUI.BOLD + "#" + product.getProductId() + " "
+                    + ConsoleUI.RESET + ConsoleUI.BOLD + product.getName() + ConsoleUI.RESET
+                    + ConsoleUI.MUTED + "  │  " + ConsoleUI.CYAN + product.getCategoryName() + ConsoleUI.RESET;
+            String summaryRight = ConsoleUI.stars(product.getRatingAvg(), product.getRatingCount())
+                    + ConsoleUI.MUTED + "  │  " + ConsoleUI.GREEN + ConsoleUI.BOLD
+                    + String.format("%.2f TL", product.getPrice()) + "  " + ConsoleUI.RESET;
+            System.out.println(ConsoleUI.MUTED + "┌" + "─".repeat(inner) + "┐" + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
+                    + ConsoleUI.splitRow(summaryLeft, summaryRight, inner)
+                    + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.MUTED + "└" + "─".repeat(inner) + "┘" + ConsoleUI.RESET);
+            System.out.println();
+
+            if (reviews.isEmpty()) {
+                ConsoleUI.emptyState(
+                        "No customer reviews yet for \"" + product.getName() + "\".",
+                        "Customers who have purchased this product can leave a 1-5 star review from [6] Rate a Purchased Product."
+                );
+            } else {
+                DateTimeFormatter fmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+                for (Rating r : reviews) {
+                    int score = Math.max(1, Math.min(5, r.getScore()));
+                    String stars = ConsoleUI.YELLOW + "★".repeat(score) + ConsoleUI.MUTED + "☆".repeat(5 - score)
+                            + ConsoleUI.RESET + " " + ConsoleUI.BOLD + score + "/5" + ConsoleUI.RESET;
+                    String reviewer = "  " + stars + ConsoleUI.MUTED + "   │   " + ConsoleUI.RESET
+                            + ConsoleUI.CYAN + ConsoleUI.BOLD + r.getUsername() + ConsoleUI.RESET;
+                    String dateText = (r.getCreatedAt() != null ? r.getCreatedAt().format(fmt) : "") + "  ";
+
+                    System.out.println(ConsoleUI.MUTED + "┌" + "─".repeat(inner) + "┐" + ConsoleUI.RESET);
+                    System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
+                            + ConsoleUI.splitRow(reviewer, ConsoleUI.MUTED + dateText + ConsoleUI.RESET, inner)
+                            + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
+                    System.out.println(ConsoleUI.MUTED + "├" + "─".repeat(inner) + "┤" + ConsoleUI.RESET);
+
+                    String comment = r.getComment();
+                    if (comment == null || comment.isBlank()) {
+                        System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
+                                + ConsoleUI.fit("  " + ConsoleUI.MUTED + "(Rated without a written comment)" + ConsoleUI.RESET, inner)
+                                + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
+                    } else {
+                        for (String line : wrapText(comment.trim(), inner - 4)) {
+                            System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
+                                    + ConsoleUI.fit("  " + line, inner)
+                                    + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
+                        }
+                    }
+                    System.out.println(ConsoleUI.MUTED + "└" + "─".repeat(inner) + "┘" + ConsoleUI.RESET);
+                }
+            }
+            InputHandler.waitForEnter("Press [Enter] to return to Product Catalogue...");
+        } catch (SQLException e) {
+            ConsoleUI.error("Could not load product reviews: " + e.getMessage());
+            InputHandler.waitForEnter();
+        }
+    }
+
+    private static List<String> wrapText(String text, int maxWidth) {
+        List<String> lines = new ArrayList<>();
+        if (text == null || text.isEmpty() || maxWidth <= 0) {
+            return lines;
+        }
+        String[] words = text.split("\\s+");
+        StringBuilder current = new StringBuilder();
+        for (String word : words) {
+            while (word.length() > maxWidth) {
+                if (current.length() > 0) {
+                    lines.add(current.toString());
+                    current.setLength(0);
+                }
+                lines.add(word.substring(0, maxWidth));
+                word = word.substring(maxWidth);
+            }
+            if (current.length() == 0) {
+                current.append(word);
+            } else if (current.length() + 1 + word.length() <= maxWidth) {
+                current.append(' ').append(word);
+            } else {
+                lines.add(current.toString());
+                current.setLength(0);
+                current.append(word);
+            }
+        }
+        if (current.length() > 0) {
+            lines.add(current.toString());
+        }
+        return lines;
     }
 }

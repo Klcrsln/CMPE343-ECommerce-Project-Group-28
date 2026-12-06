@@ -2,10 +2,12 @@ package service;
 
 import dao.ProductDAO;
 import model.Product;
+import model.Rating;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.SQLException;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -167,6 +169,20 @@ public class ProductService {
             throw new IllegalArgumentException("Comment can be at most 500 characters.");
         }
         return dao.saveRating(userId, productId, score, comment == null || comment.isEmpty() ? null : comment);
+    }
+
+    /**
+     * Lists all customer ratings and written reviews for a product.
+     *
+     * @param productId target product ID
+     * @return list of reviews (newest first)
+     * @throws SQLException on database failure
+     */
+    public List<Rating> getReviews(int productId) throws SQLException {
+        if (productId <= 0) {
+            return Collections.emptyList();
+        }
+        return dao.findRatingsByProduct(productId);
     }
 
     private BigDecimal money(double value) {

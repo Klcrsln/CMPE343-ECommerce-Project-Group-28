@@ -2,6 +2,7 @@ package dao;
 
 import database.DatabaseConnection;
 import model.Product;
+import model.Rating;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -9,6 +10,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -279,6 +281,47 @@ public class ProductDAO {
                 throw e;
             }
         }
+    }
+
+    /**
+     * Lists all customer ratings and written reviews for a product, newest first.
+     *
+     * @param productId target product ID
+     * @return ordered list of ratings for the product
+     * @throws SQLException on database failure
+     */
+    public List<Rating> findRatingsByProduct(int productId) throws SQLException {
+        String sql = "SELECT r.rating_id, r.user_id, r.product_id, r.score, r.comment, r.created_at, "
+                + "CONCAT(u.name, ' ', u.surname) AS reviewer_name, p.name AS product_name "
+                + "FROM ratings r "
+                + "JOIN users u ON u.user_id = r.user_id "
+                + "JOIN products p ON p.product_id = r.product_id "
+                + "WHERE r.product_id = ? "
+                + "ORDER BY r.created_at DESC, r.rating_id DESC";
+        List<Rating> list = new ArrayList<>();
+        try (Connection c = DatabaseConnection.getConnection();
+             PreparedStatement s = c.prepareStatement(sql)) {
+            s.setInt(1, productId);
+            try (ResultSet r = s.executeQuery()) {
+                while (r.next()) {
+                    Rating rating = new Rating(
+                            r.getInt("user_id"),
+                            r.getInt("product_id"),
+                            r.getInt("score"),
+                            r.getString("comment")
+                    );
+                    rating.setRatingId(r.getInt("rating_id"));
+                    Timestamp ts = r.getTimestamp("created_at");
+                    if (ts != null) {
+                        rating.setCreatedAt(ts.toLocalDateTime());
+                    }
+                    rating.setUsername(r.getString("reviewer_name"));
+                    rating.setProductName(r.getString("product_name"));
+                    list.add(rating);
+                }
+            }
+        }
+        return list;
     }
 
     private boolean hasPurchased(Connection c, int userId, int productId) throws SQLException {
