@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
  */
 public final class ProfileValidator {
 
-    private static final Pattern NAME_PATTERN = Pattern.compile("^\\p{L}[\\p{L} .'-]{0,79}$");
+    private static final Pattern NAME_PATTERN = Pattern.compile("^\\p{L}+(?: \\p{L}+)*$");
     private static final Pattern EMAIL_PATTERN = Pattern.compile(
             "^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$");
 
@@ -26,7 +26,7 @@ public final class ProfileValidator {
         }
         if (!NAME_PATTERN.matcher(name.trim()).matches()) {
             throw new IllegalArgumentException(
-                    "First name must start with a letter and contain only letters, spaces, '.', ''' or '-'.");
+                    "First name must contain only letters and spaces (no digits, '.', '-' or symbols).");
         }
     }
 
@@ -42,7 +42,7 @@ public final class ProfileValidator {
         }
         if (!NAME_PATTERN.matcher(surname.trim()).matches()) {
             throw new IllegalArgumentException(
-                    "Surname must start with a letter and contain only letters, spaces, '.', ''' or '-'.");
+                    "Surname must contain only letters and spaces (no digits, '.', '-' or symbols).");
         }
     }
 
