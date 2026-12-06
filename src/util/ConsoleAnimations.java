@@ -187,14 +187,28 @@ public final class ConsoleAnimations {
         if (os.contains("win")) {
             return null;
         }
+        Process p = null;
         try {
-            Process p = new ProcessBuilder("sh", "-c", "stty size </dev/tty 2>/dev/null").start();
-            byte[] out = p.getInputStream().readAllBytes();
-            p.waitFor();
-            String text = new String(out, java.nio.charset.StandardCharsets.UTF_8).trim();
-            return text.isEmpty() ? null : text;
+            java.io.File tty = new java.io.File("/dev/tty");
+            ProcessBuilder pb = new ProcessBuilder("stty", "size");
+            pb.redirectInput(tty.canRead() ? ProcessBuilder.Redirect.from(tty) : ProcessBuilder.Redirect.INHERIT);
+            pb.redirectError(ProcessBuilder.Redirect.DISCARD);
+            p = pb.start();
+            if (p.waitFor(150, java.util.concurrent.TimeUnit.MILLISECONDS) && p.exitValue() == 0) {
+                byte[] out = p.getInputStream().readAllBytes();
+                String text = new String(out, java.nio.charset.StandardCharsets.UTF_8).trim();
+                return text.isEmpty() ? null : text;
+            }
+            return null;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
         } catch (Exception e) {
             return null;
+        } finally {
+            if (p != null && p.isAlive()) {
+                p.destroy();
+            }
         }
     }
 

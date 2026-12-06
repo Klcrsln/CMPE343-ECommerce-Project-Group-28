@@ -253,7 +253,7 @@ public class ProductDAO {
         try (Connection c = DatabaseConnection.getConnection()) {
             c.setAutoCommit(false);
             try {
-                if (!hasPurchased(c, userId, productId) || isOwnProduct(c, userId, productId)) {
+                if (!lockActiveNotOwnProduct(c, userId, productId) || !hasPurchased(c, userId, productId)) {
                     c.rollback();
                     return false;
                 }
@@ -324,13 +324,50 @@ public class ProductDAO {
         return list;
     }
 
-    private boolean isOwnProduct(Connection c, int userId, int productId) throws SQLException {
-        String sql = "SELECT 1 FROM products WHERE product_id = ? AND seller_id = ? LIMIT 1";
+    /**
+     * Lists distinct active products that a buyer has purchased, along with any existing score by that buyer.
+     *
+     * @param userId buyer's user ID
+     * @return rows of {@code [product_id, name, category_name, existing_score_or_null]}
+     * @throws SQLException on database failure
+     */
+    public List<String[]> findPurchasedRateableProducts(int userId) throws SQLException {
+        String sql = "SELECT DISTINCT p.product_id, p.name, c.category_name, r.score "
+                + "FROM order_items oi "
+                + "JOIN orders o ON o.order_id = oi.order_id "
+                + "JOIN products p ON p.product_id = oi.product_id "
+                + APPROVED_OWNER_JOIN
+                + "JOIN categories c ON c.category_id = p.category_id "
+                + "LEFT JOIN ratings r ON r.product_id = p.product_id AND r.user_id = o.user_id "
+                + "WHERE o.user_id = ? AND p.is_active = TRUE AND p.seller_id <> ? "
+                + "ORDER BY p.product_id";
+        List<String[]> rows = new ArrayList<>();
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement s = conn.prepareStatement(sql)) {
+            s.setInt(1, userId);
+            s.setInt(2, userId);
+            try (ResultSet rs = s.executeQuery()) {
+                while (rs.next()) {
+                    rows.add(new String[]{
+                            rs.getString("product_id"),
+                            rs.getString("name"),
+                            rs.getString("category_name"),
+                            rs.getString("score")
+                    });
+                }
+            }
+        }
+        return rows;
+    }
+
+    private boolean lockActiveNotOwnProduct(Connection c, int userId, int productId) throws SQLException {
+        String sql = "SELECT p.seller_id, p.is_active FROM products p "
+                + APPROVED_OWNER_JOIN
+                + "WHERE p.product_id = ? FOR UPDATE";
         try (PreparedStatement s = c.prepareStatement(sql)) {
             s.setInt(1, productId);
-            s.setInt(2, userId);
             try (ResultSet r = s.executeQuery()) {
-                return r.next();
+                return r.next() && r.getBoolean("is_active") && r.getInt("seller_id") != userId;
             }
         }
     }

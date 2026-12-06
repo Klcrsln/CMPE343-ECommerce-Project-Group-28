@@ -72,15 +72,24 @@ final class HolidayFarewell {
 
         Scene scene = new Scene(size[0], size[1]);
         boolean wasTooSmall = false;
+        Thread shutdownHook = new Thread(() -> {
+            System.out.print(SYNC_END + WRAP_ON + ALT_SCREEN_OFF + SHOW_CURSOR + ConsoleUI.RESET + CLEAR_ALL);
+            System.out.flush();
+        }, "hepsitrend-farewell-cleanup");
+        try {
+            Runtime.getRuntime().addShutdownHook(shutdownHook);
+        } catch (IllegalStateException ignored) {
+        }
         System.out.print(ALT_SCREEN_ON + HIDE_CURSOR + WRAP_OFF + NIGHT_SKY + CLEAR_ALL);
         System.out.flush();
+        drainPendingInput();
 
         long started = System.nanoTime();
         try {
             boolean firstFrame = true;
             while (!Thread.currentThread().isInterrupted()) {
                 double time = (System.nanoTime() - started) / 1_000_000_000.0;
-                if (time >= END_AT) {
+                if (time >= END_AT || hasUserPressedKey()) {
                     break;
                 }
                 long frameStart = System.nanoTime();
@@ -137,10 +146,32 @@ final class HolidayFarewell {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } finally {
+            try {
+                Runtime.getRuntime().removeShutdownHook(shutdownHook);
+            } catch (IllegalStateException ignored) {
+            }
+            drainPendingInput();
             restoreResizeSignal(winchRegistration);
             System.out.print(SYNC_END + WRAP_ON + ALT_SCREEN_OFF + SHOW_CURSOR + ConsoleUI.RESET + CLEAR_ALL);
             System.out.flush();
             ConsoleUI.setCenteringSuspended(false);
+        }
+    }
+
+    private static void drainPendingInput() {
+        try {
+            while (System.in.available() > 0) {
+                if (System.in.read() < 0) break;
+            }
+        } catch (IOException ignored) {
+        }
+    }
+
+    private static boolean hasUserPressedKey() {
+        try {
+            return System.in.available() > 0;
+        } catch (IOException e) {
+            return false;
         }
     }
 

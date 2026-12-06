@@ -344,15 +344,43 @@ final class ProductMenu {
     }
 
     private static void rate(User user) {
-        int id = InputHandler.readInt("Purchased Product ID to rate (0 to cancel): ");
-        if (id == 0) {
-            return;
-        }
-        if (id < 0) {
-            ConsoleUI.error("Please enter a valid positive Product ID.");
-            return;
-        }
         try {
+            List<String[]> purchased = productService.getPurchasedRateableProducts(user.getUserId());
+            if (purchased.isEmpty()) {
+                ConsoleUI.error("You have no purchased active products available to rate yet.");
+                return;
+            }
+            ConsoleUI.page("Rate a Purchased Product", "Home > Storefront > Products > Rate");
+            int inner = ConsoleUI.PAGE_WIDTH - 2;
+            System.out.println(ConsoleUI.MUTED + "┌─ " + ConsoleUI.CYAN + ConsoleUI.BOLD
+                    + "YOUR PURCHASED PRODUCTS " + ConsoleUI.RESET
+                    + ConsoleUI.MUTED + "─".repeat(inner - 25) + "┐" + ConsoleUI.RESET);
+            for (String[] row : purchased) {
+                String status = row[3] == null
+                        ? ConsoleUI.MUTED + "[Not rated yet]  " + ConsoleUI.RESET
+                        : ConsoleUI.YELLOW + "★ Your rating: " + row[3] + "/5  " + ConsoleUI.RESET;
+                String left = "  " + ConsoleUI.BRAND + ConsoleUI.BOLD + ConsoleUI.fit("#" + row[0], 6) + ConsoleUI.RESET
+                        + " │ " + ConsoleUI.BOLD + ConsoleUI.fit(row[1], 40) + ConsoleUI.RESET
+                        + ConsoleUI.MUTED + " │ " + ConsoleUI.CYAN + row[2] + ConsoleUI.RESET;
+                System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
+                        + ConsoleUI.splitRow(left, status, inner)
+                        + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
+            }
+            System.out.println(ConsoleUI.MUTED + "└" + "─".repeat(inner) + "┘" + ConsoleUI.RESET);
+            System.out.println();
+
+            int id = InputHandler.readInt("Purchased Product ID to rate (0 to cancel): ");
+            if (id == 0) {
+                return;
+            }
+            if (id < 0) {
+                ConsoleUI.error("Please enter a valid positive Product ID.");
+                return;
+            }
+            if (productService.findActiveById(id) == null) {
+                ConsoleUI.error("Product #" + id + " was not found or is no longer available.");
+                return;
+            }
             if (!productService.hasPurchased(user.getUserId(), id)) {
                 ConsoleUI.error("You have not purchased Product #" + id + ". You can only rate purchased products.");
                 return;
@@ -379,7 +407,7 @@ final class ProductMenu {
             if (productService.rate(user.getUserId(), id, score, comment)) {
                 ConsoleUI.success("Thank you! Your " + score + "-star review has been published.");
             } else {
-                ConsoleUI.error("You can only review products that you have already purchased.");
+                ConsoleUI.error("You cannot review this product (only active products bought from other sellers can be rated).");
             }
         } catch (IllegalArgumentException e) {
             ConsoleUI.error(e.getMessage());

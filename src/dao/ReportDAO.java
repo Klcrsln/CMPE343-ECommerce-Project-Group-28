@@ -29,9 +29,9 @@ public class ReportDAO {
      */
     public List<String[]> purchaseHistory(int userId) throws SQLException {
         String sql = "SELECT o.order_id, o.created_at, oi.product_name, oi.quantity, oi.unit_price, "
-                + "oi.line_total, o.grand_total FROM orders o JOIN order_items oi ON oi.order_id = o.order_id "
+                + "oi.line_total, o.grand_total, oi.product_id FROM orders o JOIN order_items oi ON oi.order_id = o.order_id "
                 + "WHERE o.user_id = ? ORDER BY o.order_id DESC, oi.order_item_id";
-        return query(sql, userId, 7);
+        return query(sql, userId, 8);
     }
 
     /**

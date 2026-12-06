@@ -62,7 +62,8 @@ final class ReportMenu {
                     System.out.println(ConsoleUI.MUTED + "├" + "─".repeat(inner) + "┤" + ConsoleUI.RESET);
                     lastOrder = r[0];
                 }
-                String itemLeft = "    • " + ConsoleUI.BOLD + ConsoleUI.fit(r[2], 44) + ConsoleUI.RESET
+                String idTag = ConsoleUI.BRAND + ConsoleUI.BOLD + ConsoleUI.fit("#" + r[7], 5) + ConsoleUI.RESET + " ";
+                String itemLeft = "    • " + idTag + ConsoleUI.BOLD + ConsoleUI.fit(r[2], 38) + ConsoleUI.RESET
                         + ConsoleUI.MUTED + "  Qty: " + ConsoleUI.RESET + ConsoleUI.fit("x" + r[3], 6)
                         + ConsoleUI.MUTED + "  Unit: " + ConsoleUI.RESET + ConsoleUI.fit(r[4] + " TL", 14);
                 String itemRight = ConsoleUI.GREEN + r[5] + " TL  " + ConsoleUI.RESET;

@@ -172,6 +172,20 @@ public class ProductService {
     }
 
     /**
+     * Lists distinct active products that a buyer has purchased and can rate.
+     *
+     * @param userId buyer's user ID
+     * @return rows of {@code [product_id, name, category_name, existing_score_or_null]}
+     * @throws SQLException on database failure
+     */
+    public List<String[]> getPurchasedRateableProducts(int userId) throws SQLException {
+        if (userId <= 0) {
+            return Collections.emptyList();
+        }
+        return dao.findPurchasedRateableProducts(userId);
+    }
+
+    /**
      * Lists all customer ratings and written reviews for a product.
      *
      * @param productId target product ID

@@ -44,7 +44,7 @@ public final class ConsoleUI {
     public static final int PAGE_WIDTH = 124;
 
     private static final Pattern ANSI_PATTERN = Pattern.compile("\u001B\\[[0-9;?]*[a-zA-Z]");
-    private static final long TOAST_TTL_MILLIS = 1800L;
+    private static final long TOAST_TTL_MILLIS = 5000L;
 
     private static User currentUser;
     private static String pendingToastMessage;
@@ -83,7 +83,7 @@ public final class ConsoleUI {
         if (width <= 0) return "";
         String t = text == null ? "" : text;
         String plain = ANSI_PATTERN.matcher(t).replaceAll("");
-        return plain.length() > width ? (width == 1 ? "…" : plain.substring(0, width - 1) + "…") : t + " ".repeat(width - plain.length());
+        return plain.length() > width ? (width == 1 ? "…" : safePrefix(plain, width - 1) + "…") : t + " ".repeat(width - plain.length());
     }
 
     /**
@@ -97,7 +97,16 @@ public final class ConsoleUI {
         if (width <= 0) return "";
         String t = text == null ? "" : text;
         String plain = ANSI_PATTERN.matcher(t).replaceAll("");
-        return plain.length() > width ? (width == 1 ? "…" : plain.substring(0, width - 1) + "…") : " ".repeat(width - plain.length()) + t;
+        return plain.length() > width ? (width == 1 ? "…" : safePrefix(plain, width - 1) + "…") : " ".repeat(width - plain.length()) + t;
+    }
+
+    private static String safePrefix(String plain, int maxChars) {
+        if (maxChars <= 0 || plain.isEmpty()) return "";
+        int end = Math.min(maxChars, plain.length());
+        if (end < plain.length() && end > 0 && Character.isHighSurrogate(plain.charAt(end - 1))) {
+            return plain.substring(0, end - 1) + " ";
+        }
+        return plain.substring(0, end);
     }
 
     /**
@@ -124,8 +133,13 @@ public final class ConsoleUI {
      * @return aligned single-line row
      */
     public static String splitRow(String left, String right, int width) {
-        int leftLen = visibleLength(left);
+        if (width <= 0) return "";
         int rightLen = visibleLength(right);
+        if (rightLen >= width - 2) {
+            right = fit(right, Math.max(1, width / 2));
+            rightLen = visibleLength(right);
+        }
+        int leftLen = visibleLength(left);
         if (leftLen + rightLen + 2 > width) {
             left = fit(left, Math.max(1, width - rightLen - 2));
             leftLen = visibleLength(left);
@@ -151,7 +165,9 @@ public final class ConsoleUI {
             int[] badges = fetchLiveBadges(currentUser.getUserId());
             String cartBadge = (badges[0] > 0 ? BRAND + BOLD : MUTED) + "Cart [" + badges[0] + "]" + RESET;
             String spinBadge = (badges[1] > 0 ? GREEN + BOLD : MUTED) + "Spins [" + badges[1] + "]" + RESET;
-            sessionRight = GREEN + "● " + RESET + BOLD + currentUser.getFullName() + RESET
+            String rawFull = currentUser.getFullName();
+            String shownName = rawFull.length() > 28 ? safePrefix(rawFull, 27) + "…" : rawFull;
+            sessionRight = GREEN + "● " + RESET + BOLD + shownName + RESET
                     + " " + roleBadge(currentUser.getRole().name())
                     + MUTED + "  │  " + RESET + cartBadge + MUTED + "  │  " + RESET + spinBadge + "  ";
         } else {

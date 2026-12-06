@@ -13,6 +13,7 @@ public final class InputHandler {
     private static final Scanner scanner = new Scanner(System.in, StandardCharsets.UTF_8);
     private static final Pattern STRICT_INT = Pattern.compile("^(0|-?[1-9][0-9]*)$");
     private static final Pattern STRICT_DECIMAL = Pattern.compile("^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$");
+    private static final Pattern ANSI_ESCAPE = Pattern.compile("\u001B\\[[0-9;?]*[a-zA-Z]|\u001B.");
 
     private InputHandler() {
     }
@@ -24,11 +25,28 @@ public final class InputHandler {
                 System.out.println("\nInput stream closed. Exiting safely...");
                 System.exit(0);
             }
-            return scanner.nextLine().trim();
+            return sanitizeInput(scanner.nextLine());
         } finally {
             ConsoleAnimations.stopCornerTree();
             ConsoleUI.markLineStart();
         }
+    }
+
+    private static String sanitizeInput(String raw) {
+        if (raw == null || raw.isEmpty()) {
+            return "";
+        }
+        String withoutAnsi = ANSI_ESCAPE.matcher(raw).replaceAll("");
+        StringBuilder sb = new StringBuilder(withoutAnsi.length());
+        for (int i = 0; i < withoutAnsi.length(); i++) {
+            char ch = withoutAnsi.charAt(i);
+            if (ch == '\t') {
+                sb.append(' ');
+            } else if (ch >= 0x20 && ch != 0x7F) {
+                sb.append(ch);
+            }
+        }
+        return sb.toString().trim();
     }
 
     private static void printPrompt(String message) {
@@ -141,7 +159,7 @@ public final class InputHandler {
      */
     public static boolean readYesNo(String message) {
         while (true) {
-            String answer = readString(message).toLowerCase(Locale.ROOT);
+            String answer = readString(message).toLowerCase(Locale.ROOT).replace("i\u0307", "i");
             if (answer.equals("yes") || answer.equals("y") || answer.equals("evet") || answer.equals("e")) {
                 return true;
             }
