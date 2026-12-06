@@ -162,6 +162,7 @@ public final class TerminalLauncher {
         sb.append("export ").append(ENV_IN_TERMINAL).append("=1\n");
         sb.append("printf '\\033]0;HepsiTrend — Online Marketplace\\007'\n");
         sb.append("printf '\\033[8;42;132t'\n");
+        sb.append("sleep 0.15\n");
         sb.append("clear\n");
         sb.append(shQuote(javaBin))
                 .append(" -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 -cp ")
@@ -248,6 +249,7 @@ public final class TerminalLauncher {
         sb.append("export ").append(ENV_IN_TERMINAL).append("=1\n");
         sb.append("printf '\\033]0;HepsiTrend — Online Marketplace\\007'\n");
         sb.append("printf '\\033[8;42;132t'\n");
+        sb.append("sleep 0.15\n");
         sb.append("clear\n");
         sb.append(shQuote(javaBin))
                 .append(" -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 -cp ")
