@@ -45,7 +45,7 @@ public class CartService {
         }
 
         try (Connection conn = DatabaseConnection.getConnection()) {
-            int stock = getProductStock(conn, productId);
+            int stock = getProductStockForBuyer(conn, userId, productId);
             int currentInCart = getCurrentQuantityInCart(conn, userId, productId);
 
             long totalRequested = (long) currentInCart + (long) quantity;
@@ -203,6 +203,23 @@ public class CartService {
             return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         }
         return STANDARD_SHIPPING_FEE;
+    }
+
+    private int getProductStockForBuyer(Connection conn, int userId, int productId) throws SQLException {
+        String sql = "SELECT p.stock, p.seller_id FROM products p JOIN users u ON u.user_id = p.seller_id "
+                + "WHERE p.product_id = ? AND p.is_active = TRUE AND u.role = 'SELLER'";
+        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, productId);
+            try (ResultSet rs = stmt.executeQuery()) {
+                if (rs.next()) {
+                    if (rs.getInt("seller_id") == userId) {
+                        throw new IllegalStateException("You cannot purchase your own product.");
+                    }
+                    return rs.getInt("stock");
+                }
+                throw new IllegalArgumentException("Product ID " + productId + " not found or inactive.");
+            }
+        }
     }
 
     private int getProductStock(Connection conn, int productId) throws SQLException {

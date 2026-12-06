@@ -63,7 +63,7 @@ public final class TerminalLauncher {
     }
 
     private static void runSession(FileChannel channel, Runnable application) throws IOException {
-        try (FileLock sessionLock = channel.tryLock(SESSION_LOCK_POSITION, 1, false)) {
+        try (FileLock sessionLock = acquireSessionLock(channel)) {
             if (sessionLock == null) {
                 printAlreadyRunning();
                 return;
@@ -71,6 +71,22 @@ public final class TerminalLauncher {
             configureTerminalViewport();
             application.run();
         }
+    }
+
+    private static FileLock acquireSessionLock(FileChannel channel) throws IOException {
+        for (int attempt = 0; attempt < 16; attempt++) {
+            FileLock lock = channel.tryLock(SESSION_LOCK_POSITION, 1, false);
+            if (lock != null) {
+                return lock;
+            }
+            try {
+                Thread.sleep(25);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return null;
+            }
+        }
+        return null;
     }
 
     private static boolean isSessionRunning(FileChannel channel) throws IOException {

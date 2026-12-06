@@ -94,7 +94,7 @@ public class AdminActionDAO {
     }
 
     private boolean isLatestDecision(Connection connection, AdminAction action) throws SQLException {
-        String sql = "SELECT action_id FROM admin_actions WHERE target_user_id = ? "
+        String sql = "SELECT action_id FROM admin_actions WHERE target_user_id = ? AND is_undone = FALSE "
                 + "ORDER BY action_id DESC LIMIT 1 FOR UPDATE";
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setInt(1, action.getTargetUserId());

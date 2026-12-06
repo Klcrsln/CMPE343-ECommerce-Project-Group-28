@@ -102,7 +102,7 @@ final class ReportMenu {
                     + ConsoleUI.fit("Order", 9) + " │ "
                     + ConsoleUI.fit("Date", 21) + " │ "
                     + ConsoleUI.fit("Buyer", 18) + " │ "
-                    + ConsoleUI.fit("Product", 38) + " │ "
+                    + ConsoleUI.fit("Product", 37) + " │ "
                     + ConsoleUI.fit("Qty", 6) + " │ "
                     + ConsoleUI.fitRight("Line Total", 14);
             System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
@@ -115,7 +115,7 @@ final class ReportMenu {
                         + ConsoleUI.BRAND + ConsoleUI.BOLD + ConsoleUI.fit("#" + r[0], 9) + ConsoleUI.RESET
                         + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + ConsoleUI.fit(r[1], 21)
                         + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + ConsoleUI.fit("@" + r[2], 18)
-                        + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + ConsoleUI.BOLD + ConsoleUI.fit(r[3], 38) + ConsoleUI.RESET
+                        + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + ConsoleUI.BOLD + ConsoleUI.fit(r[3], 37) + ConsoleUI.RESET
                         + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + ConsoleUI.fit("x" + r[4], 6)
                         + ConsoleUI.MUTED + " │ " + ConsoleUI.RESET + ConsoleUI.GREEN + ConsoleUI.BOLD
                         + ConsoleUI.fitRight(r[5] + " TL", 14) + ConsoleUI.RESET;

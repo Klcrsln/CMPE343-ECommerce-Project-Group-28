@@ -153,9 +153,21 @@ public class Main {
                     return;
                 }
                 String password = promptValidPassword();
-                String name = promptValidField("First Name: ", true);
-                String surname = promptValidField("Surname: ", false);
+                if (password == null) {
+                    return;
+                }
+                String name = promptValidField("First Name (blank to cancel): ", true);
+                if (name == null) {
+                    return;
+                }
+                String surname = promptValidField("Surname (blank to cancel): ", false);
+                if (surname == null) {
+                    return;
+                }
                 String email = promptAvailableEmail();
+                if (email == null) {
+                    return;
+                }
 
                 User user = authService.register(username, password, name, surname, email);
                 ConsoleUI.success("Account created! Welcome to HepsiTrend, " + user.getFullName() + "!");
@@ -191,7 +203,10 @@ public class Main {
 
     private static String promptValidPassword() {
         while (true) {
-            String password = InputHandler.readString("Choose Password: ");
+            String password = InputHandler.readString("Choose Password (blank to cancel): ");
+            if (password.isEmpty()) {
+                return null;
+            }
             try {
                 authService.validatePassword(password);
                 return password;
@@ -204,6 +219,9 @@ public class Main {
     private static String promptValidField(String prompt, boolean firstName) {
         while (true) {
             String value = InputHandler.readString(prompt);
+            if (value.isEmpty()) {
+                return null;
+            }
             try {
                 if (firstName) {
                     ProfileValidator.validateName(value);
@@ -219,7 +237,10 @@ public class Main {
 
     private static String promptAvailableEmail() throws SQLException {
         while (true) {
-            String email = InputHandler.readString("Email Address (e.g. name@example.com): ");
+            String email = InputHandler.readString("Email Address (e.g. name@example.com, blank to cancel): ");
+            if (email.isEmpty()) {
+                return null;
+            }
             try {
                 authService.checkEmailAvailable(email);
                 return email;

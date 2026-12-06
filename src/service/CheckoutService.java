@@ -108,7 +108,7 @@ public class CheckoutService {
                 BigDecimal subtotal = BigDecimal.ZERO;
                 BigDecimal vat = BigDecimal.ZERO;
                 for (CartItem cartItem : cartItems) {
-                    LockedProduct product = lockAndValidateProduct(conn, cartItem.getProductId(), cartItem.getQuantity());
+                    LockedProduct product = lockAndValidateProduct(conn, userId, cartItem.getProductId(), cartItem.getQuantity());
                     BigDecimal lineSubtotal = cartService.calculateLineSubtotal(product.price, cartItem.getQuantity());
                     BigDecimal lineVat = cartService.calculateLineVat(lineSubtotal, product.vatRate);
                     subtotal = subtotal.add(lineSubtotal);
@@ -188,8 +188,8 @@ public class CheckoutService {
         }
     }
 
-    private LockedProduct lockAndValidateProduct(Connection conn, int productId, int quantity) throws SQLException {
-        String sql = "SELECT product_id, name, price, vat_rate, stock, "
+    private LockedProduct lockAndValidateProduct(Connection conn, int buyerId, int productId, int quantity) throws SQLException {
+        String sql = "SELECT product_id, seller_id, name, price, vat_rate, stock, "
                 + "(is_active = 1 AND EXISTS (SELECT 1 FROM users u WHERE u.user_id = products.seller_id AND u.role = 'SELLER')) AS is_active "
                 + "FROM products WHERE product_id = ? FOR UPDATE";
         try (PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -197,6 +197,9 @@ public class CheckoutService {
             try (ResultSet rs = stmt.executeQuery()) {
                 if (!rs.next()) {
                     throw new IllegalArgumentException("Product not found (ID: " + productId + ").");
+                }
+                if (rs.getInt("seller_id") == buyerId) {
+                    throw new IllegalStateException("You cannot purchase your own product: " + rs.getString("name"));
                 }
                 if (!rs.getBoolean("is_active")) {
                     throw new IllegalStateException("Product is no longer sold: " + rs.getString("name"));

@@ -45,11 +45,11 @@ final class ProductMenu {
         System.out.println(topBorder);
         String header = " "
                 + ConsoleUI.fit("ID", 4) + " │ "
-                + ConsoleUI.fit("Product Name", 28) + " │ "
-                + ConsoleUI.fit("Category", 21) + " │ "
-                + ConsoleUI.fit("Condition", 10) + " │ "
-                + ConsoleUI.fitRight("Price", 11) + " │ "
-                + ConsoleUI.fit("VAT", 4) + " │ "
+                + ConsoleUI.fit("Product Name", 24) + " │ "
+                + ConsoleUI.fit("Category", 19) + " │ "
+                + ConsoleUI.fit("Cond.", 8) + " │ "
+                + ConsoleUI.fitRight("Price", 10) + " │ "
+                + ConsoleUI.fit("VAT", 3) + " │ "
                 + ConsoleUI.fit("Rating", 13) + " │ "
                 + ConsoleUI.fit("Stock", 7) + " │ "
                 + ConsoleUI.fit("Seller", 9);
@@ -68,16 +68,16 @@ final class ProductMenu {
                 String idCell = ConsoleUI.BRAND + ConsoleUI.BOLD + ConsoleUI.fit("#" + p.getProductId(), 4) + ConsoleUI.RESET;
                 String rawName = p.getName() + (p.isActive() ? "" : " [DELETED]");
                 String nameCell = p.isActive()
-                        ? ConsoleUI.BOLD + ConsoleUI.fit(rawName, 28) + ConsoleUI.RESET
-                        : ConsoleUI.RED + ConsoleUI.fit(rawName, 28) + ConsoleUI.RESET;
-                String catCell = ConsoleUI.fit(p.getCategoryName(), 21);
+                        ? ConsoleUI.BOLD + ConsoleUI.fit(rawName, 24) + ConsoleUI.RESET
+                        : ConsoleUI.RED + ConsoleUI.fit(rawName, 24) + ConsoleUI.RESET;
+                String catCell = ConsoleUI.fit(p.getCategoryName(), 19);
                 String condBadge = "NEW".equalsIgnoreCase(p.getCondition())
-                        ? ConsoleUI.CYAN + ConsoleUI.fit("NEW", 10) + ConsoleUI.RESET
-                        : ConsoleUI.YELLOW + ConsoleUI.fit("2ND HAND", 10) + ConsoleUI.RESET;
+                        ? ConsoleUI.CYAN + ConsoleUI.fit("NEW", 8) + ConsoleUI.RESET
+                        : ConsoleUI.YELLOW + ConsoleUI.fit("2ND HAND", 8) + ConsoleUI.RESET;
                 String priceCell = ConsoleUI.GREEN + ConsoleUI.BOLD
-                        + ConsoleUI.fitRight(String.format("%.2f TL", p.getPrice()), 11) + ConsoleUI.RESET;
+                        + ConsoleUI.fitRight(String.format("%.2f TL", p.getPrice()), 10) + ConsoleUI.RESET;
                 String vatCell = ConsoleUI.MUTED
-                        + ConsoleUI.fit("%" + p.getVatRate().stripTrailingZeros().toPlainString(), 4) + ConsoleUI.RESET;
+                        + ConsoleUI.fit("%" + p.getVatRate().stripTrailingZeros().toPlainString(), 3) + ConsoleUI.RESET;
                 String ratingCell = ConsoleUI.stars(p.getRatingAvg(), p.getRatingCount());
 
                 String stockCell;
@@ -316,12 +316,26 @@ final class ProductMenu {
                 ConsoleUI.error("Product #" + id + " was not found or is no longer available.");
                 return;
             }
+            if (product.getSellerId() == user.getUserId()) {
+                ConsoleUI.error("You cannot purchase your own product.");
+                return;
+            }
             if (product.getStock() <= 0) {
                 ConsoleUI.error("\"" + product.getName() + "\" is currently out of stock.");
                 return;
             }
-            int qty = InputHandler.readPositiveInt(
-                    "Quantity for \"" + product.getName() + "\" (available: " + product.getStock() + "): ");
+            int qty;
+            while (true) {
+                qty = InputHandler.readInt(
+                        "Quantity for \"" + product.getName() + "\" (available: " + product.getStock() + ", 0 to cancel): ");
+                if (qty == 0) {
+                    return;
+                }
+                if (qty > 0) {
+                    break;
+                }
+                ConsoleUI.error("Please enter a positive quantity (or 0 to cancel).");
+            }
             cartService.addToCart(user.getUserId(), id, qty);
             ConsoleUI.success("Added " + qty + "x \"" + product.getName() + "\" (#" + id + ") to your shopping cart!");
         } catch (Exception e) {

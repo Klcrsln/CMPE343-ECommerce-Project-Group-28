@@ -253,7 +253,7 @@ public class ProductDAO {
         try (Connection c = DatabaseConnection.getConnection()) {
             c.setAutoCommit(false);
             try {
-                if (!hasPurchased(c, userId, productId)) {
+                if (!hasPurchased(c, userId, productId) || isOwnProduct(c, userId, productId)) {
                     c.rollback();
                     return false;
                 }
@@ -322,6 +322,17 @@ public class ProductDAO {
             }
         }
         return list;
+    }
+
+    private boolean isOwnProduct(Connection c, int userId, int productId) throws SQLException {
+        String sql = "SELECT 1 FROM products WHERE product_id = ? AND seller_id = ? LIMIT 1";
+        try (PreparedStatement s = c.prepareStatement(sql)) {
+            s.setInt(1, productId);
+            s.setInt(2, userId);
+            try (ResultSet r = s.executeQuery()) {
+                return r.next();
+            }
+        }
     }
 
     private boolean hasPurchased(Connection c, int userId, int productId) throws SQLException {

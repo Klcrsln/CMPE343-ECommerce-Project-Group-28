@@ -66,19 +66,25 @@ final class SellerProductMenu {
         }
     }
 
-    private static int chooseCategory(Integer defaultId) throws SQLException {
+    private static Integer chooseCategory(Integer defaultId) throws SQLException {
         Map<Integer, String> categories = productService.categories();
         System.out.println();
         for (Map.Entry<Integer, String> e : categories.entrySet()) {
             ConsoleUI.menuOption(e.getKey(), e.getValue());
         }
+        if (defaultId == null) {
+            ConsoleUI.menuOption(0, "Cancel");
+        }
         while (true) {
             String prompt = defaultId == null
-                    ? "Select Category ID: "
+                    ? "Select Category ID (0 to cancel): "
                     : "Select Category ID [" + defaultId + " = " + categories.get(defaultId) + "] (blank = keep): ";
             String raw = InputHandler.readString(prompt);
-            if (raw.isEmpty() && defaultId != null) {
+            if (raw.isEmpty()) {
                 return defaultId;
+            }
+            if (defaultId == null && "0".equals(raw)) {
+                return null;
             }
             if (InputHandler.isStrictInt(raw)) {
                 try {
@@ -97,13 +103,19 @@ final class SellerProductMenu {
         System.out.println();
         ConsoleUI.menuOption(1, "NEW (Brand New)");
         ConsoleUI.menuOption(2, "SECONDHAND (Pre-Owned)");
+        if (defaultCondition == null) {
+            ConsoleUI.menuOption(0, "Cancel");
+        }
         while (true) {
             String prompt = defaultCondition == null
-                    ? "Product Condition (1 or 2): "
+                    ? "Product Condition (1 or 2, 0 to cancel): "
                     : "Product Condition (1 = NEW, 2 = SECONDHAND) [current: " + defaultCondition + "] (blank = keep): ";
             String raw = InputHandler.readString(prompt);
-            if (raw.isEmpty() && defaultCondition != null) {
+            if (raw.isEmpty()) {
                 return defaultCondition;
+            }
+            if (defaultCondition == null && "0".equals(raw)) {
+                return null;
             }
             if ("1".equals(raw)) {
                 return "NEW";
@@ -115,13 +127,13 @@ final class SellerProductMenu {
         }
     }
 
-    private static double readValidPrice(Double defaultPrice) {
+    private static Double readValidPrice(Double defaultPrice) {
         while (true) {
             String prompt = defaultPrice == null
-                    ? "Unit Price in TL (excl. VAT, > 0): "
-                    : "Price in TL [current: " + defaultPrice + "] (blank = keep): ";
+                    ? "Unit Price in TL (excl. VAT, > 0, blank to cancel): "
+                    : "Price in TL [current: " + String.format("%.2f", defaultPrice) + "] (blank = keep): ";
             String raw = InputHandler.readString(prompt).replace(',', '.');
-            if (raw.isEmpty() && defaultPrice != null) {
+            if (raw.isEmpty()) {
                 return defaultPrice;
             }
             if (InputHandler.isStrictDecimal(raw)) {
@@ -137,13 +149,13 @@ final class SellerProductMenu {
         }
     }
 
-    private static double readValidVat(Double defaultVat) {
+    private static Double readValidVat(Double defaultVat) {
         while (true) {
             String prompt = defaultVat == null
-                    ? "VAT Rate % (0–100): "
+                    ? "VAT Rate % (0–100, blank to cancel): "
                     : "VAT Rate % [current: " + defaultVat + "] (blank = keep): ";
             String raw = InputHandler.readString(prompt).replace(',', '.');
-            if (raw.isEmpty() && defaultVat != null) {
+            if (raw.isEmpty()) {
                 return defaultVat;
             }
             if (InputHandler.isStrictDecimal(raw)) {
@@ -159,13 +171,13 @@ final class SellerProductMenu {
         }
     }
 
-    private static int readValidStock(Integer defaultStock) {
+    private static Integer readValidStock(Integer defaultStock) {
         while (true) {
             String prompt = defaultStock == null
-                    ? "Stock Quantity (>= 0): "
+                    ? "Stock Quantity (>= 0, blank to cancel): "
                     : "Stock Quantity [current: " + defaultStock + "] (blank = keep): ";
             String raw = InputHandler.readString(prompt);
-            if (raw.isEmpty() && defaultStock != null) {
+            if (raw.isEmpty()) {
                 return defaultStock;
             }
             if (InputHandler.isStrictInt(raw)) {
@@ -183,7 +195,7 @@ final class SellerProductMenu {
 
     private static void add(User seller) throws SQLException {
         ConsoleUI.page("Add New Product", "Home > Seller Center > My Products > Add");
-        ConsoleUI.section("New Product Listing  (Leave name blank to cancel)");
+        ConsoleUI.section("New Product Listing  (Leave any field blank or enter 0 to cancel)");
         String name;
         while (true) {
             name = InputHandler.readString("Product Name: ");
@@ -195,11 +207,26 @@ final class SellerProductMenu {
             }
             ConsoleUI.error("Product name must be at most 150 characters.");
         }
-        int category = chooseCategory(null);
-        double price = readValidPrice(null);
+        Integer category = chooseCategory(null);
+        if (category == null) {
+            return;
+        }
+        Double price = readValidPrice(null);
+        if (price == null) {
+            return;
+        }
         String condition = readCondition(null);
-        double vat = readValidVat(null);
-        int stock = readValidStock(null);
+        if (condition == null) {
+            return;
+        }
+        Double vat = readValidVat(null);
+        if (vat == null) {
+            return;
+        }
+        Integer stock = readValidStock(null);
+        if (stock == null) {
+            return;
+        }
         try {
             int id = productService.add(seller.getUserId(), category, name, price, condition, vat, stock);
             ConsoleUI.success("Published \"" + name + "\" with Product ID #" + id + "!");

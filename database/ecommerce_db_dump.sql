@@ -383,3 +383,8 @@ UNLOCK TABLES;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
 -- Dump completed on 2026-12-03 22:31:01
+
+-- Course database user setup (matches database/ecommerce_db.sql)
+CREATE USER IF NOT EXISTS 'myuser'@'localhost' IDENTIFIED BY '1234';
+GRANT SELECT, INSERT, UPDATE, DELETE ON ecommerce_db.* TO 'myuser'@'localhost';
+FLUSH PRIVILEGES;
