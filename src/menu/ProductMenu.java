@@ -439,14 +439,10 @@ final class ProductMenu {
                     System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
                             + ConsoleUI.splitRow(reviewer, ConsoleUI.MUTED + dateText + ConsoleUI.RESET, inner)
                             + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
-                    System.out.println(ConsoleUI.MUTED + "├" + "─".repeat(inner) + "┤" + ConsoleUI.RESET);
 
                     String comment = r.getComment();
-                    if (comment == null || comment.isBlank()) {
-                        System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
-                                + ConsoleUI.fit("  " + ConsoleUI.MUTED + "(Rated without a written comment)" + ConsoleUI.RESET, inner)
-                                + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
-                    } else {
+                    if (comment != null && !comment.isBlank()) {
+                        System.out.println(ConsoleUI.MUTED + "├" + "─".repeat(inner) + "┤" + ConsoleUI.RESET);
                         for (String line : wrapText(comment.trim(), inner - 4)) {
                             System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
                                     + ConsoleUI.fit("  " + line, inner)
