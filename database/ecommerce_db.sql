@@ -291,7 +291,8 @@ VALUES
 (42,2,3,'HDMI Kablosu',119.00,'NEW',0.00,0,20.00,40,TRUE),
 (43,2,3,'Portable Bluetooth Speaker',799.00,'NEW',0.00,0,20.00,16,TRUE),
 (44,2,3,'Wi-Fi Router',1599.00,'NEW',0.00,0,20.00,9,TRUE),
-(45,2,3,'Smart LED Bulb',199.00,'NEW',0.00,0,20.00,28,TRUE);
+(45,2,3,'Smart LED Bulb',199.00,'NEW',0.00,0,20.00,28,TRUE),
+(46,2,1,'Mona Lisa Portrait',14999.00,'NEW',0.00,0,20.00,5,TRUE);
 
 -- Wheel chances: WHEEL5 40%, SAVE25 25%, WHEEL10 20%, SAVE50 10%, WHEEL20 5%.
 INSERT INTO coupons (coupon_id, coupon_code, discount_type, discount_value, min_order_amount, wheel_weight) VALUES

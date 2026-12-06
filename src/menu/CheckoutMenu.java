@@ -12,6 +12,7 @@ import service.CouponService;
 import util.ConsoleAnimations;
 import util.ConsoleUI;
 import util.InputHandler;
+import util.MonaLisaEasterEgg;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -103,6 +104,13 @@ public final class CheckoutMenu {
             ConsoleUI.page("Order Confirmed", "Home > Storefront > Order #" + order.getOrderId());
             renderCheckoutSteps(3);
             printReceipt(order);
+
+            if (MonaLisaEasterEgg.triggerIfPurchased(order)) {
+                System.out.println();
+                ConsoleUI.banner(ConsoleUI.YELLOW + ConsoleUI.BOLD
+                        + "★ MASTERPIECE UNLOCKED: Leonardo da Vinci's Mona Lisa Particle Study opened in a new window!"
+                        + ConsoleUI.RESET);
+            }
 
             int spins = couponService.countAvailableSpins(userId);
             System.out.println();
