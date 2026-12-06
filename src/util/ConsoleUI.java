@@ -358,10 +358,10 @@ public final class ConsoleUI {
         return CYAN + BOLD + "[CUSTOMER]" + RESET;
     }
 
-    /** Clears the terminal screen and places the cursor at row 1, column 1. */
+    /** Clears the terminal screen and scrollback buffer, placing the cursor at row 1, column 1. */
     public static void clearScreen() {
         ConsoleAnimations.stopCornerTree();
-        System.out.print("\u001B[H\u001B[2J");
+        System.out.print("\u001B[H\u001B[2J\u001B[3J");
         System.out.flush();
     }
 

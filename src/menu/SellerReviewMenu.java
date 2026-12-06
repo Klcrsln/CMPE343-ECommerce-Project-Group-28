@@ -89,6 +89,7 @@ final class SellerReviewMenu {
 
     private static void review(User admin, SellerApplicationService service, SellerApplication application)
             throws SQLException {
+        ConsoleUI.page("Review Application", "Home > Admin Panel > Seller Applications > Review");
         ConsoleUI.section("Reviewing Applicant: " + application.getFullName() + " (@" + application.getUsername() + ")");
         ConsoleUI.menuOption(1, "Approve — Upgrade account to SELLER");
         ConsoleUI.menuOption(2, "Reject  — Decline seller application");

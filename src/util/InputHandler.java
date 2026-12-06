@@ -3,6 +3,7 @@ package util;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.Scanner;
+import java.util.regex.Pattern;
 
 /**
  * Utility class for safe, validated and styled console input reading.
@@ -10,6 +11,8 @@ import java.util.Scanner;
 public final class InputHandler {
 
     private static final Scanner scanner = new Scanner(System.in, StandardCharsets.UTF_8);
+    private static final Pattern STRICT_INT = Pattern.compile("^(0|-?[1-9][0-9]*)$");
+    private static final Pattern STRICT_DECIMAL = Pattern.compile("^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$");
 
     private InputHandler() {
     }
@@ -55,10 +58,14 @@ public final class InputHandler {
             printPrompt(message);
             String input = nextLineSafely();
 
+            if (!STRICT_INT.matcher(input).matches()) {
+                ConsoleUI.error("Invalid input! Please enter a valid integer (no leading zeros like 00).");
+                continue;
+            }
             try {
                 return Integer.parseInt(input);
             } catch (NumberFormatException e) {
-                ConsoleUI.error("Invalid input! Please enter a valid number.");
+                ConsoleUI.error("Invalid input! Number is out of range.");
             }
         }
     }
@@ -90,6 +97,10 @@ public final class InputHandler {
             printPrompt(message);
             String input = nextLineSafely().replace(',', '.');
 
+            if (!STRICT_DECIMAL.matcher(input).matches()) {
+                ConsoleUI.error("Invalid input! Please enter a valid decimal number (e.g. 149.90).");
+                continue;
+            }
             try {
                 double value = Double.parseDouble(input);
                 if (!Double.isNaN(value) && !Double.isInfinite(value)) {
@@ -99,6 +110,26 @@ public final class InputHandler {
             }
             ConsoleUI.error("Invalid input! Please enter a valid decimal number (e.g. 149.90).");
         }
+    }
+
+    /**
+     * Checks whether a string is a strictly formatted integer without leading zeros (e.g. rejects {@code 0000}).
+     *
+     * @param input raw string
+     * @return true if strictly valid integer syntax
+     */
+    public static boolean isStrictInt(String input) {
+        return input != null && STRICT_INT.matcher(input).matches();
+    }
+
+    /**
+     * Checks whether a string is a strictly formatted decimal without redundant leading zeros.
+     *
+     * @param input normalized string using '.' as decimal separator
+     * @return true if strictly valid decimal syntax
+     */
+    public static boolean isStrictDecimal(String input) {
+        return input != null && STRICT_DECIMAL.matcher(input).matches();
     }
 
     /**

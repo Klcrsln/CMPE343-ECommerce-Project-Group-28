@@ -80,12 +80,14 @@ final class SellerProductMenu {
             if (raw.isEmpty() && defaultId != null) {
                 return defaultId;
             }
-            try {
-                int id = Integer.parseInt(raw);
-                if (categories.containsKey(id)) {
-                    return id;
+            if (InputHandler.isStrictInt(raw)) {
+                try {
+                    int id = Integer.parseInt(raw);
+                    if (categories.containsKey(id)) {
+                        return id;
+                    }
+                } catch (NumberFormatException ignored) {
                 }
-            } catch (NumberFormatException ignored) {
             }
             ConsoleUI.error("Please choose one of the listed category IDs.");
         }
@@ -122,12 +124,14 @@ final class SellerProductMenu {
             if (raw.isEmpty() && defaultPrice != null) {
                 return defaultPrice;
             }
-            try {
-                double val = Double.parseDouble(raw);
-                if (!Double.isNaN(val) && !Double.isInfinite(val) && val >= 0.01 && val <= 99999999.99) {
-                    return val;
+            if (InputHandler.isStrictDecimal(raw)) {
+                try {
+                    double val = Double.parseDouble(raw);
+                    if (!Double.isNaN(val) && !Double.isInfinite(val) && val >= 0.01 && val <= 99999999.99) {
+                        return val;
+                    }
+                } catch (NumberFormatException ignored) {
                 }
-            } catch (NumberFormatException ignored) {
             }
             ConsoleUI.error("Price must be a valid number between 0.01 and 99,999,999.99 TL.");
         }
@@ -142,12 +146,14 @@ final class SellerProductMenu {
             if (raw.isEmpty() && defaultVat != null) {
                 return defaultVat;
             }
-            try {
-                double val = Double.parseDouble(raw);
-                if (!Double.isNaN(val) && !Double.isInfinite(val) && val >= 0 && val <= 100) {
-                    return val;
+            if (InputHandler.isStrictDecimal(raw)) {
+                try {
+                    double val = Double.parseDouble(raw);
+                    if (!Double.isNaN(val) && !Double.isInfinite(val) && val >= 0 && val <= 100) {
+                        return val;
+                    }
+                } catch (NumberFormatException ignored) {
                 }
-            } catch (NumberFormatException ignored) {
             }
             ConsoleUI.error("VAT rate must be between 0 and 100.");
         }
@@ -162,18 +168,21 @@ final class SellerProductMenu {
             if (raw.isEmpty() && defaultStock != null) {
                 return defaultStock;
             }
-            try {
-                int val = Integer.parseInt(raw);
-                if (val >= 0) {
-                    return val;
+            if (InputHandler.isStrictInt(raw)) {
+                try {
+                    int val = Integer.parseInt(raw);
+                    if (val >= 0) {
+                        return val;
+                    }
+                } catch (NumberFormatException ignored) {
                 }
-            } catch (NumberFormatException ignored) {
             }
             ConsoleUI.error("Stock must be a non-negative integer (0 or more).");
         }
     }
 
     private static void add(User seller) throws SQLException {
+        ConsoleUI.page("Add New Product", "Home > Seller Center > My Products > Add");
         ConsoleUI.section("New Product Listing  (Leave name blank to cancel)");
         String name;
         while (true) {
@@ -209,6 +218,7 @@ final class SellerProductMenu {
             ConsoleUI.error("You can only update your own active products.");
             return;
         }
+        ConsoleUI.page("Edit Product #" + id, "Home > Seller Center > My Products > Edit");
         ConsoleUI.section("Editing Product #" + id + " — " + current.getName());
         String name;
         while (true) {

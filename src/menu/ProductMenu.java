@@ -238,6 +238,7 @@ final class ProductMenu {
     }
 
     private static String[] chooseSort(String currentField, boolean currentAsc) {
+        ConsoleUI.page("Sort Products", "Home > Storefront > Products > Sort");
         System.out.println();
         ConsoleUI.menuOption(1, "Name");
         ConsoleUI.menuOption(2, "Price");
@@ -276,6 +277,7 @@ final class ProductMenu {
     }
 
     private static Integer chooseCategory() throws SQLException {
+        ConsoleUI.page("Filter by Category", "Home > Storefront > Products > Category");
         Map<Integer, String> categories = productService.categories();
         System.out.println();
         for (Map.Entry<Integer, String> e : categories.entrySet()) {

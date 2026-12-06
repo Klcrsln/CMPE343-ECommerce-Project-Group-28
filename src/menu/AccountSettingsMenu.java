@@ -91,6 +91,7 @@ final class AccountSettingsMenu {
     }
 
     private void edit(User user) throws SQLException {
+        ConsoleUI.page("Edit Profile", "Home > Account Settings > Edit Profile");
         ConsoleUI.section("Edit Profile  (Leave any field blank to keep current value)");
         String name = readOptionalValid("First Name [" + user.getName() + "]: ", 1);
         String surname = readOptionalValid("Surname    [" + user.getSurname() + "]: ", 2);
@@ -148,6 +149,7 @@ final class AccountSettingsMenu {
             return;
         }
 
+        ConsoleUI.page("Undo Profile Change", "Home > Account Settings > Undo");
         ConsoleUI.section("Undo Profile Edit");
         System.out.printf("  Restore profile to: %s%s %s <%s>%s%n",
                 ConsoleUI.BOLD, lastChange.getPreviousName(),
