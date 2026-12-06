@@ -107,8 +107,8 @@ public class AuthService {
      * @throws IllegalArgumentException if empty or exceeding 72 UTF-8 bytes
      */
     public void validatePassword(String password) {
-        if (password == null || password.isBlank()) {
-            throw new IllegalArgumentException("Password cannot be empty.");
+        if (password == null || password.isBlank() || password.length() < 4) {
+            throw new IllegalArgumentException("Password must be at least 4 characters.");
         }
         if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
             throw new IllegalArgumentException("Password cannot exceed 72 UTF-8 bytes.");
@@ -135,12 +135,7 @@ public class AuthService {
             throw new IllegalArgumentException(
                     "Username must be 3-50 characters and use only letters, numbers, '.', '_' or '-'.");
         }
-        if (password == null || password.isBlank()) {
-            throw new IllegalArgumentException("Password cannot be empty.");
-        }
-        if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw new IllegalArgumentException("Password cannot exceed 72 UTF-8 bytes.");
-        }
+        validatePassword(password);
         ProfileValidator.validateName(name);
         ProfileValidator.validateSurname(surname);
         ProfileValidator.validateEmail(email);

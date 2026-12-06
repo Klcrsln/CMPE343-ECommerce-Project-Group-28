@@ -142,7 +142,7 @@ public class Main {
                     + ConsoleUI.fit("  • Username : 3–50 characters (letters, digits, '.', '_', '-')   • Leave blank to cancel", inner)
                     + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
             System.out.println(ConsoleUI.MUTED + "│" + ConsoleUI.RESET
-                    + ConsoleUI.fit("  • Password : 1–72 UTF-8 bytes                                   • New accounts get 5% OFF 1st order!", inner)
+                    + ConsoleUI.fit("  • Password : 4–72 characters (UTF-8)                            • New accounts get 5% OFF 1st order!", inner)
                     + ConsoleUI.MUTED + "│" + ConsoleUI.RESET);
             System.out.println(ConsoleUI.MUTED + "└" + "─".repeat(inner) + "┘" + ConsoleUI.RESET);
             System.out.println();

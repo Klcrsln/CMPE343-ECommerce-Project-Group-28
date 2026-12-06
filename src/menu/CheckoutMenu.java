@@ -26,6 +26,7 @@ public final class CheckoutMenu {
     private static final CartService cartService = new CartService();
     private static final CouponService couponService = new CouponService();
     private static final CheckoutService checkoutService = new CheckoutService();
+    private static final UserCoupon CANCELLED_COUPON = new UserCoupon();
 
     private CheckoutMenu() {
     }
@@ -70,6 +71,10 @@ public final class CheckoutMenu {
             }
 
             UserCoupon coupon = chooseCoupon(userId, subtotal, vat, firstOrder);
+            if (coupon == CANCELLED_COUPON) {
+                ConsoleUI.info("Checkout cancelled. Returning to your shopping bag.");
+                return;
+            }
             PriceQuote quote = checkoutService.quote(subtotal, vat,
                     coupon == null ? null : coupon.getCouponDetails(), firstOrder);
 
@@ -181,7 +186,21 @@ public final class CheckoutMenu {
         System.out.println();
 
         while (true) {
-            int id = InputHandler.readInt("Coupon ID to apply (0 = continue without coupon): ");
+            String raw = InputHandler.readString("Coupon ID to apply (0 = continue without coupon, blank = cancel checkout): ");
+            if (raw.isEmpty()) {
+                return CANCELLED_COUPON;
+            }
+            if (!InputHandler.isStrictInt(raw)) {
+                ConsoleUI.error("Please enter a valid Coupon ID, 0 to skip, or leave blank to cancel.");
+                continue;
+            }
+            int id;
+            try {
+                id = Integer.parseInt(raw);
+            } catch (NumberFormatException ex) {
+                ConsoleUI.error("Coupon ID is out of range.");
+                continue;
+            }
             if (id == 0) {
                 return null;
             }

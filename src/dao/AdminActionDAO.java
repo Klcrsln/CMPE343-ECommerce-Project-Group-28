@@ -23,7 +23,11 @@ public class AdminActionDAO {
     public AdminAction findLastUndoable(int adminId) throws SQLException {
         String sql = "SELECT a.action_id, a.target_user_id, u.username, a.action_type, a.old_status, a.new_status, "
                 + "a.old_role, a.new_role FROM admin_actions a JOIN users u ON u.user_id = a.target_user_id "
-                + "WHERE a.admin_id = ? AND a.is_undone = FALSE ORDER BY a.action_id DESC LIMIT 1";
+                + "WHERE a.admin_id = ? AND a.is_undone = FALSE "
+                + "AND u.role = a.new_role AND u.seller_status = a.new_status "
+                + "AND a.action_id = (SELECT MAX(a2.action_id) FROM admin_actions a2 "
+                + "WHERE a2.target_user_id = a.target_user_id AND a2.is_undone = FALSE) "
+                + "ORDER BY a.action_id DESC LIMIT 1";
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement s = c.prepareStatement(sql)) {
             s.setInt(1, adminId);

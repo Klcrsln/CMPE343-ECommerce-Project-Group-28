@@ -3,8 +3,10 @@ package service;
 import dao.UserDAO;
 import model.ProfileChange;
 import model.User;
+import util.PasswordUtil;
 import util.ProfileValidator;
 
+import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.sql.SQLIntegrityConstraintViolationException;
 
@@ -87,6 +89,38 @@ public class AccountSettingsService {
             throw new IllegalStateException("The profile no longer matches the saved change.");
         }
         saveProfile(current, change.getPreviousName(), change.getPreviousSurname(), change.getPreviousEmail());
+    }
+
+    /**
+     * Verifies the current password and saves a new BCrypt-hashed password for the signed-in user.
+     *
+     * @param current signed-in account
+     * @param currentPassword plain-text current password
+     * @param newPassword plain-text new password (4–72 UTF-8 bytes)
+     * @throws IllegalArgumentException if current password is wrong or new password is invalid
+     * @throws IllegalStateException if the account changed concurrently
+     * @throws SQLException on database failure
+     */
+    public void changePassword(User current, String currentPassword, String newPassword) throws SQLException {
+        requireSignedInUser(current);
+        User fresh = userDAO.findById(current.getUserId());
+        if (fresh == null) {
+            throw new IllegalStateException("Your account could not be loaded.");
+        }
+        if (currentPassword == null || !PasswordUtil.verifyPassword(currentPassword, fresh.getPasswordHash())) {
+            throw new IllegalArgumentException("Current password is incorrect.");
+        }
+        if (newPassword == null || newPassword.isBlank() || newPassword.length() < 4) {
+            throw new IllegalArgumentException("New password must be at least 4 characters.");
+        }
+        if (newPassword.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new IllegalArgumentException("New password cannot exceed 72 UTF-8 bytes.");
+        }
+        String newHash = PasswordUtil.hashPassword(newPassword);
+        if (!userDAO.updatePassword(fresh.getUserId(), fresh.getPasswordHash(), newHash)) {
+            throw new IllegalStateException("Your password changed concurrently. Please try again.");
+        }
+        current.setPasswordHash(newHash);
     }
 
     /**

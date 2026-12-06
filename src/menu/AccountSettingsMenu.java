@@ -38,7 +38,7 @@ final class AccountSettingsMenu {
                         : "Undo Last Profile Change";
                 ConsoleUI.menuGrid(
                         "PROFILE ACTIONS",
-                        Arrays.asList("Edit Profile Information", undoLabel),
+                        Arrays.asList("Edit Profile Information", undoLabel, "Change Password"),
                         "Back to Dashboard"
                 );
 
@@ -51,10 +51,13 @@ final class AccountSettingsMenu {
                         undo(user);
                         ConsoleUI.setCurrentUser(user);
                         break;
+                    case 3:
+                        changePassword(user);
+                        break;
                     case 0:
                         return user;
                     default:
-                        ConsoleUI.error("Invalid choice. Please select 1, 2, or 0.");
+                        ConsoleUI.error("Invalid choice. Please select 1, 2, 3, or 0.");
                 }
             }
         } catch (IllegalArgumentException | IllegalStateException e) {
@@ -155,11 +158,39 @@ final class AccountSettingsMenu {
                 ConsoleUI.BOLD, lastChange.getPreviousName(),
                 lastChange.getPreviousSurname(), lastChange.getPreviousEmail(), ConsoleUI.RESET);
         if (InputHandler.readYesNo("Confirm restoring previous profile values? (y/n): ")) {
-            accountSettingsService.undoProfile(user, lastChange);
-            lastChange = null;
-            ConsoleUI.success("Profile restored to previous values.");
+            try {
+                accountSettingsService.undoProfile(user, lastChange);
+                lastChange = null;
+                ConsoleUI.success("Profile restored to previous values.");
+            } catch (IllegalArgumentException | IllegalStateException e) {
+                ConsoleUI.error(e.getMessage());
+            }
         } else {
             ConsoleUI.info("Undo cancelled.");
+        }
+    }
+
+    private void changePassword(User user) throws SQLException {
+        ConsoleUI.page("Change Password", "Home > Account Settings > Change Password");
+        ConsoleUI.section("Update Account Password  (Leave blank to cancel)");
+        String currentPw = InputHandler.readString("Current Password: ");
+        if (currentPw.isEmpty()) {
+            return;
+        }
+        String newPw = InputHandler.readString("New Password (4–72 characters, blank to cancel): ");
+        if (newPw.isEmpty()) {
+            return;
+        }
+        String confirmPw = InputHandler.readString("Confirm New Password: ");
+        if (!newPw.equals(confirmPw)) {
+            ConsoleUI.error("New password and confirmation do not match.");
+            return;
+        }
+        try {
+            accountSettingsService.changePassword(user, currentPw, newPw);
+            ConsoleUI.success("Your password has been updated successfully!");
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            ConsoleUI.error(e.getMessage());
         }
     }
 }

@@ -1,5 +1,6 @@
 package menu;
 
+import dao.UserDAO;
 import model.Role;
 import model.SellerStatus;
 import model.User;
@@ -16,6 +17,7 @@ import java.util.List;
 public final class RoleMenu {
 
     private static final SellerApplicationService sellerApplicationService = new SellerApplicationService();
+    private static final UserDAO userDAO = new UserDAO();
 
     private RoleMenu() {
     }
@@ -35,6 +37,16 @@ public final class RoleMenu {
 
         boolean loggedIn = true;
         while (loggedIn) {
+            try {
+                User latest = userDAO.findById(user.getUserId());
+                if (latest == null) {
+                    ConsoleUI.error("Your account could not be found. Signing out.");
+                    break;
+                }
+                user = latest;
+                ConsoleUI.setCurrentUser(user);
+            } catch (SQLException ignored) {
+            }
             List<String> options = user.getMenuOptions();
             String hubName = hubLabel(user.getRole());
             ConsoleUI.page(user.getMenuTitle(), "Home > " + hubName);

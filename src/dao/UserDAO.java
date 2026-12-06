@@ -201,6 +201,26 @@ public class UserDAO {
     }
 
     /**
+     * Updates the password hash of a user only if the stored password hash still matches.
+     *
+     * @param userId target user ID
+     * @param expectedHash current BCrypt hash verified before updating
+     * @param newHash new BCrypt hash
+     * @return true if updated
+     * @throws SQLException if a database error occurs
+     */
+    public boolean updatePassword(int userId, String expectedHash, String newHash) throws SQLException {
+        String sql = "UPDATE users SET password_hash = ? WHERE user_id = ? AND password_hash = ?";
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, newHash);
+            statement.setInt(2, userId);
+            statement.setString(3, expectedHash);
+            return statement.executeUpdate() == 1;
+        }
+    }
+
+    /**
      * Converts a database record into a user object.
      *
      * @param rs result set containing user information

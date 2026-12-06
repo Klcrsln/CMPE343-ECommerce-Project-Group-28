@@ -172,7 +172,9 @@ public class CartService {
     public BigDecimal calculateSubtotal(List<CartItem> items) {
         BigDecimal subtotal = BigDecimal.ZERO;
         for (CartItem item : items) {
-            subtotal = subtotal.add(calculateLineSubtotal(item.getUnitPrice(), item.getQuantity()));
+            if (item.isActive()) {
+                subtotal = subtotal.add(calculateLineSubtotal(item.getUnitPrice(), item.getQuantity()));
+            }
         }
         return subtotal.setScale(2, RoundingMode.HALF_UP);
     }
@@ -186,8 +188,10 @@ public class CartService {
     public BigDecimal calculateTotalVat(List<CartItem> items) {
         BigDecimal totalVat = BigDecimal.ZERO;
         for (CartItem item : items) {
-            BigDecimal lineSub = calculateLineSubtotal(item.getUnitPrice(), item.getQuantity());
-            totalVat = totalVat.add(calculateLineVat(lineSub, item.getVatRate()));
+            if (item.isActive()) {
+                BigDecimal lineSub = calculateLineSubtotal(item.getUnitPrice(), item.getQuantity());
+                totalVat = totalVat.add(calculateLineVat(lineSub, item.getVatRate()));
+            }
         }
         return totalVat.setScale(2, RoundingMode.HALF_UP);
     }

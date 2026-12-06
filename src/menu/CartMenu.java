@@ -82,7 +82,25 @@ public final class CartMenu {
                         if (updateId == 0) {
                             break;
                         }
-                        int newQty = InputHandler.readInt("Enter new quantity (0 to remove item): ");
+                        if (items.stream().noneMatch(i -> i.getProductId() == updateId)) {
+                            ConsoleUI.error("Product #" + updateId + " is not in your shopping bag.");
+                            break;
+                        }
+                        String qtyRaw = InputHandler.readString("Enter new quantity (0 to remove item, blank to cancel): ");
+                        if (qtyRaw.isEmpty()) {
+                            break;
+                        }
+                        if (!InputHandler.isStrictInt(qtyRaw)) {
+                            ConsoleUI.error("Please enter a valid non-negative integer.");
+                            break;
+                        }
+                        int newQty;
+                        try {
+                            newQty = Integer.parseInt(qtyRaw);
+                        } catch (NumberFormatException ex) {
+                            ConsoleUI.error("Number is out of range.");
+                            break;
+                        }
                         if (newQty < 0) {
                             ConsoleUI.error("Quantity cannot be negative. Enter 0 to remove the item.");
                             break;
@@ -95,6 +113,10 @@ public final class CartMenu {
                     case 2:
                         int removeId = InputHandler.readInt("Enter Product ID to remove (0 to cancel): ");
                         if (removeId == 0) {
+                            break;
+                        }
+                        if (items.stream().noneMatch(i -> i.getProductId() == removeId)) {
+                            ConsoleUI.error("Product #" + removeId + " is not in your shopping bag.");
                             break;
                         }
                         cartService.removeFromCart(userId, removeId);
