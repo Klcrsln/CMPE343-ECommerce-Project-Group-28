@@ -439,6 +439,7 @@ public final class ConsoleAnimations {
                 pause(28);
             }
             System.out.println();
+            HolidayFarewell.play();
         } finally {
             showCursor();
         }
