@@ -288,7 +288,7 @@ VALUES
 (39,2,3,'Powerbank 20000mAh',999.00,'NEW',0.00,0,20.00,18,TRUE),
 (40,2,3,'Wireless Charger',649.00,'NEW',0.00,0,20.00,12,TRUE),
 (41,2,3,'Second-Hand Tablet',3500.00,'SECONDHAND',0.00,0,20.00,2,TRUE),
-(42,2,3,'HDMI Kablosu',119.00,'NEW',0.00,0,20.00,40,TRUE),
+(42,2,3,'HDMI Cable',119.00,'NEW',0.00,0,20.00,40,TRUE),
 (43,2,3,'Portable Bluetooth Speaker',799.00,'NEW',0.00,0,20.00,16,TRUE),
 (44,2,3,'Wi-Fi Router',1599.00,'NEW',0.00,0,20.00,9,TRUE),
 (45,2,3,'Smart LED Bulb',199.00,'NEW',0.00,0,20.00,28,TRUE),

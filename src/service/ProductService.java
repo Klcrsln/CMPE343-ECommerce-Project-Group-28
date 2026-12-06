@@ -168,7 +168,7 @@ public class ProductService {
         if (comment != null && comment.length() > 500) {
             throw new IllegalArgumentException("Comment can be at most 500 characters.");
         }
-        return dao.saveRating(userId, productId, score, comment == null || comment.isEmpty() ? null : comment);
+        return dao.saveRating(userId, productId, score, comment == null || comment.isBlank() ? null : comment.trim());
     }
 
     /**

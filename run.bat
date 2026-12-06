@@ -18,4 +18,4 @@ javac -J-Dfile.encoding=UTF-8 -encoding UTF-8 -cp "lib/*" -d out @out\sources.tx
 if errorlevel 1 exit /b 1
 
 del "out\sources.txt"
-java -Dfile.encoding=UTF-8 -cp "out;lib/*" Main
+java -Dfile.encoding=UTF-8 -cp "out;lib/*" Main %*
