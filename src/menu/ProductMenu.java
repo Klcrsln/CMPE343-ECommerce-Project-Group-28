@@ -244,20 +244,35 @@ final class ProductMenu {
         ConsoleUI.menuOption(3, "Rating");
         ConsoleUI.menuOption(4, "Stock");
         ConsoleUI.menuOption(0, "Cancel");
-        int f = InputHandler.readInt("Sort by field: ");
-        if (f == 0) {
-            return null;
+
+        int f;
+        while (true) {
+            f = InputHandler.readInt("Sort by field (1–4, or 0 to cancel): ");
+            if (f == 0) {
+                return null;
+            }
+            if (f >= 1 && f <= 4) {
+                break;
+            }
+            ConsoleUI.error("Invalid choice! Please select 1–4 (or 0 to cancel).");
         }
-        if (f < 1 || f > 4) {
-            ConsoleUI.error("Please choose 1–4 (or 0 to cancel).");
-            return new String[]{currentField, String.valueOf(currentAsc)};
-        }
+
         String field = new String[]{"name", "price", "rating", "stock"}[f - 1];
         System.out.println();
         ConsoleUI.menuOption(1, "Ascending (Low → High / A → Z)");
         ConsoleUI.menuOption(2, "Descending (High → Low / Z → A)");
-        boolean asc = InputHandler.readInt("Sort direction: ") != 2;
-        return new String[]{field, String.valueOf(asc)};
+        ConsoleUI.menuOption(0, "Cancel");
+
+        while (true) {
+            int dir = InputHandler.readInt("Sort direction (1 or 2, or 0 to cancel): ");
+            if (dir == 0) {
+                return null;
+            }
+            if (dir == 1 || dir == 2) {
+                return new String[]{field, String.valueOf(dir == 1)};
+            }
+            ConsoleUI.error("Invalid sort direction! Please enter 1 (Ascending), 2 (Descending), or 0 (Cancel).");
+        }
     }
 
     private static Integer chooseCategory() throws SQLException {
