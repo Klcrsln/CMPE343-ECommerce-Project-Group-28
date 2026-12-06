@@ -34,6 +34,7 @@ public class Main {
     }
 
     private static void runStorefront() {
+        ConsoleUI.installCenteredOutput();
         ConsoleAnimations.playStartup();
 
         if (!DatabaseInitializer.initialize()) {

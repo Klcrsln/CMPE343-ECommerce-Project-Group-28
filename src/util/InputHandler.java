@@ -27,6 +27,7 @@ public final class InputHandler {
             return scanner.nextLine().trim();
         } finally {
             ConsoleAnimations.stopCornerTree();
+            ConsoleUI.markLineStart();
         }
     }
 

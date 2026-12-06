@@ -361,8 +361,77 @@ public final class ConsoleUI {
     /** Clears the terminal screen and scrollback buffer, placing the cursor at row 1, column 1. */
     public static void clearScreen() {
         ConsoleAnimations.stopCornerTree();
+        CenteredTerminalOutput.refreshLeftMargin();
+        CenteredTerminalOutput.resetRecordedPage();
         System.out.print("\u001B[H\u001B[2J\u001B[3J");
         System.out.flush();
+    }
+
+    /**
+     * Installs an ANSI-aware centering output stream on {@code System.out} so the fixed-width
+     * storefront UI stays horizontally centered inside wider terminal windows and automatically
+     * re-centers when the terminal is resized.
+     */
+    public static void installCenteredOutput() {
+        CenteredTerminalOutput.install(
+                ConsoleAnimations::pauseCornerTreeForResize,
+                ConsoleAnimations::resumeCornerTreeAfterResize
+        );
+    }
+
+    /**
+     * Marks whether a multi-frame console animation is currently running so the background
+     * page-replay watcher does not interrupt frame rendering.
+     *
+     * @param active true while a console animation is active
+     */
+    public static void setAnimationActive(boolean active) {
+        CenteredTerminalOutput.setAnimationActive(active);
+    }
+
+    /**
+     * Recomputes the horizontal left margin from the current terminal width.
+     *
+     * @return horizontal left margin in spaces (0 when terminal width is at most {@link #PAGE_WIDTH})
+     */
+    public static int refreshLeftMargin() {
+        return CenteredTerminalOutput.refreshLeftMargin();
+    }
+
+    /**
+     * Returns the currently active horizontal left margin in terminal columns.
+     *
+     * @return left margin in spaces
+     */
+    public static int getLeftMargin() {
+        return CenteredTerminalOutput.getLeftMargin();
+    }
+
+    /**
+     * Notifies the centering stream that the cursor is back at column 1 of a new line
+     * (for example, right after user input terminated by Enter).
+     */
+    public static void markLineStart() {
+        CenteredTerminalOutput.markLineStart();
+    }
+
+    /**
+     * Suspends or resumes automatic horizontal margin injection for full-screen scenes
+     * that manage their own absolute terminal coordinates.
+     *
+     * @param suspended true to bypass horizontal centering, false to resume it
+     */
+    public static void setCenteringSuspended(boolean suspended) {
+        CenteredTerminalOutput.setSuspended(suspended);
+    }
+
+    /**
+     * Writes raw ANSI output directly to the terminal without injecting margins or changing line state.
+     *
+     * @param text raw string to write
+     */
+    public static void writeRaw(String text) {
+        CenteredTerminalOutput.writeRaw(text);
     }
 
     private static String formatActionButton(int number, String label, int colWidth) {

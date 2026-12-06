@@ -23,7 +23,9 @@ public final class ConsoleAnimations {
     private static final Object TREE_LOCK = new Object();
     private static boolean treeArmedAfterMenu;
     private static boolean treeAnimatingAtPrompt;
+    private static boolean treePresentAtPrompt;
     private static String treeInitialTermSize;
+    private static int treeLeftMargin;
     private static int treeTick;
     private static Thread treeDaemon;
 
@@ -65,7 +67,9 @@ public final class ConsoleAnimations {
     public static void armCornerTreeForNextPrompt() {
         synchronized (TREE_LOCK) {
             treeInitialTermSize = queryUnixTerminalSize();
-            treeArmedAfterMenu = isWidthEnough(treeInitialTermSize);
+            treeLeftMargin = ConsoleUI.getLeftMargin();
+            treeArmedAfterMenu = true;
+            treePresentAtPrompt = false;
             treeAnimatingAtPrompt = false;
         }
     }
@@ -82,6 +86,11 @@ public final class ConsoleAnimations {
                 return;
             }
             treeArmedAfterMenu = false;
+            treePresentAtPrompt = true;
+            if (!isWidthEnough(treeInitialTermSize)) {
+                treeAnimatingAtPrompt = false;
+                return;
+            }
             treeAnimatingAtPrompt = true;
             ensureTreeDaemonStarted();
             TREE_LOCK.notifyAll();
@@ -94,7 +103,36 @@ public final class ConsoleAnimations {
     public static void stopCornerTree() {
         synchronized (TREE_LOCK) {
             treeArmedAfterMenu = false;
+            treePresentAtPrompt = false;
             treeAnimatingAtPrompt = false;
+        }
+    }
+
+    static boolean pauseCornerTreeForResize() {
+        synchronized (TREE_LOCK) {
+            boolean present = treePresentAtPrompt;
+            treeAnimatingAtPrompt = false;
+            return present;
+        }
+    }
+
+    static void resumeCornerTreeAfterResize() {
+        if (System.console() == null && !"1".equals(System.getenv("HEPSITREND_IN_TERMINAL"))) {
+            return;
+        }
+        synchronized (TREE_LOCK) {
+            if (!treePresentAtPrompt) {
+                return;
+            }
+            treeInitialTermSize = queryUnixTerminalSize();
+            treeLeftMargin = ConsoleUI.getLeftMargin();
+            if (!isWidthEnough(treeInitialTermSize)) {
+                treeAnimatingAtPrompt = false;
+                return;
+            }
+            treeAnimatingAtPrompt = true;
+            ensureTreeDaemonStarted();
+            TREE_LOCK.notifyAll();
         }
     }
 
@@ -123,15 +161,16 @@ public final class ConsoleAnimations {
                         }
                         treeTick++;
                         String[] rows = buildTreeInterior(treeTick, 22);
+                        int treeCol = 102 + treeLeftMargin;
                         StringBuilder packet = new StringBuilder(512);
                         packet.append("\u001B7\u001B[?7l");
                         for (int i = 0; i < 7; i++) {
                             int up = 8 - i;
-                            packet.append("\u001B8\u001B[").append(up).append("A\u001B[102G").append(rows[i]);
+                            packet.append("\u001B8\u001B[").append(up).append("A\u001B[")
+                                    .append(treeCol).append('G').append(rows[i]);
                         }
                         packet.append("\u001B[?7h\u001B8");
-                        System.out.print(packet);
-                        System.out.flush();
+                        ConsoleUI.writeRaw(packet.toString());
                     }
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
@@ -206,11 +245,13 @@ public final class ConsoleAnimations {
     public static void playStartup() {
         int inner = 96;
         int totalCols = LOGO[0].length();
+        ConsoleUI.setAnimationActive(true);
         clearScreen();
         hideCursor();
         System.out.print("\u001B[?7l");
         try {
             for (int step = 6; step <= totalCols + 14; step += 5) {
+                recenterIfWidthChanged();
                 cursorHome();
                 int visible = Math.min(step, totalCols);
                 int shimmerCenter = step - 6;
@@ -225,6 +266,7 @@ public final class ConsoleAnimations {
             };
             int[] percents = {75, 92, 100};
             for (int i = 0; i < stages.length; i++) {
+                recenterIfWidthChanged();
                 cursorHome();
                 drawSplashFrame(inner, totalCols, -100, stages[i], percents[i]);
                 pause(i == stages.length - 1 ? 320 : 160);
@@ -232,11 +274,12 @@ public final class ConsoleAnimations {
         } finally {
             System.out.print("\u001B[?7h");
             showCursor();
+            ConsoleUI.setAnimationActive(false);
         }
     }
 
     private static void drawSplashFrame(int inner, int visibleCols, int shimmerCenter, String status, int pct) {
-        String padLeft = "              ";
+        String padLeft = "             ";
         String heavy = "═".repeat(inner);
         System.out.println();
         System.out.println(padLeft + BRAND + "╔" + heavy + "╗" + RESET);
@@ -380,10 +423,11 @@ public final class ConsoleAnimations {
         Coupon cP2 = prizes.get((centerIdx + 2) % n);
 
         String titleText = finished ? "✦  CONGRATULATIONS — WINNER LOCKED!  ✦" : "✦  SPINNING HEPSITREND LUCKY WHEEL...  ✦";
+        String wheelPad = "         ";
 
-        System.out.println("  " + borderCol + "╔" + "═".repeat(inner) + "╗" + RESET);
-        System.out.println("  " + borderCol + "║" + RESET + center(borderCol + BOLD + titleText + RESET, inner) + borderCol + "║" + RESET);
-        System.out.println("  " + borderCol + "║" + RESET + center(pointerColor + "▼▼▼" + RESET, inner) + borderCol + "║" + RESET);
+        System.out.println(wheelPad + borderCol + "╔" + "═".repeat(inner) + "╗" + RESET);
+        System.out.println(wheelPad + borderCol + "║" + RESET + center(borderCol + BOLD + titleText + RESET, inner) + borderCol + "║" + RESET);
+        System.out.println(wheelPad + borderCol + "║" + RESET + center(pointerColor + "▼▼▼" + RESET, inner) + borderCol + "║" + RESET);
 
         String topCards = "     "
                 + MUTED + "┌──────────────┐  ┌──────────────┐  " + RESET
@@ -402,12 +446,12 @@ public final class ConsoleAnimations {
                 + pointerColor + "╚════════════════════╝" + RESET
                 + MUTED + "  └──────────────┘  └──────────────┘" + RESET + "     ";
 
-        System.out.println("  " + borderCol + "║" + RESET + fit(topCards, inner) + borderCol + "║" + RESET);
-        System.out.println("  " + borderCol + "║" + RESET + fit(codeRow, inner) + borderCol + "║" + RESET);
-        System.out.println("  " + borderCol + "║" + RESET + fit(discRow, inner) + borderCol + "║" + RESET);
-        System.out.println("  " + borderCol + "║" + RESET + fit(botCards, inner) + borderCol + "║" + RESET);
-        System.out.println("  " + borderCol + "║" + RESET + center(pointerColor + "▲▲▲" + RESET, inner) + borderCol + "║" + RESET);
-        System.out.println("  " + borderCol + "╚" + "═".repeat(inner) + "╝" + RESET);
+        System.out.println(wheelPad + borderCol + "║" + RESET + fit(topCards, inner) + borderCol + "║" + RESET);
+        System.out.println(wheelPad + borderCol + "║" + RESET + fit(codeRow, inner) + borderCol + "║" + RESET);
+        System.out.println(wheelPad + borderCol + "║" + RESET + fit(discRow, inner) + borderCol + "║" + RESET);
+        System.out.println(wheelPad + borderCol + "║" + RESET + fit(botCards, inner) + borderCol + "║" + RESET);
+        System.out.println(wheelPad + borderCol + "║" + RESET + center(pointerColor + "▲▲▲" + RESET, inner) + borderCol + "║" + RESET);
+        System.out.println(wheelPad + borderCol + "╚" + "═".repeat(inner) + "╝" + RESET);
         System.out.flush();
     }
 
@@ -415,13 +459,15 @@ public final class ConsoleAnimations {
      * Plays the storefront sign-off animation when exiting the application.
      */
     public static void playShutdown() {
+        ConsoleUI.setAnimationActive(true);
         clearScreen();
         int inner = 76;
-        String pad = "                      ";
+        String pad = "                       ";
         hideCursor();
         System.out.print("\u001B[?7l");
         try {
             for (int i = 0; i <= 24; i++) {
+                recenterIfWidthChanged();
                 cursorHome();
                 System.out.println("\n\n");
                 System.out.println(pad + BRAND + "╔" + "═".repeat(inner) + "╗" + RESET);
@@ -450,6 +496,14 @@ public final class ConsoleAnimations {
         } finally {
             System.out.print("\u001B[?7h");
             showCursor();
+            ConsoleUI.setAnimationActive(false);
+        }
+    }
+
+    private static void recenterIfWidthChanged() {
+        int previous = ConsoleUI.getLeftMargin();
+        if (ConsoleUI.refreshLeftMargin() != previous) {
+            System.out.print("\u001B[H\u001B[2J\u001B[3J");
         }
     }
 

@@ -65,6 +65,7 @@ final class HolidayFarewell {
         }
 
         ConsoleUI.clearScreen();
+        ConsoleUI.setCenteringSuspended(true);
         Object resizeLock = new Object();
         AtomicBoolean resizePending = new AtomicBoolean(false);
         Object winchRegistration = installResizeSignal(resizeLock, resizePending);
@@ -139,6 +140,7 @@ final class HolidayFarewell {
             restoreResizeSignal(winchRegistration);
             System.out.print(SYNC_END + WRAP_ON + ALT_SCREEN_OFF + SHOW_CURSOR + ConsoleUI.RESET + CLEAR_ALL);
             System.out.flush();
+            ConsoleUI.setCenteringSuspended(false);
         }
     }
 
