@@ -20,14 +20,19 @@ public final class ConsoleAnimations {
             "██   ██ ███████ ██      ███████ ██    ██    ██   ██ ███████ ██   ███ ██████ "
     };
 
+    private static final Object TREE_LOCK = new Object();
+    private static boolean treeArmedAfterMenu;
+    private static boolean treeAnimatingAtPrompt;
+    private static String treeInitialTermSize;
     private static int treeTick;
+    private static Thread treeDaemon;
 
     private ConsoleAnimations() {
     }
 
     /**
      * Returns the 9-line framed New Year tree widget (24 visible columns wide) for the bottom-right corner,
-     * advancing the twinkling ornament &amp; snow frame on each render without background cursor jumps.
+     * advancing the twinkling ornament &amp; snow frame on each render.
      *
      * @return 9 formatted lines for the holiday corner card
      */
@@ -52,6 +57,120 @@ public final class ConsoleAnimations {
         }
         card[8] = MUTED + "└" + "─".repeat(inner) + "┘" + RESET;
         return card;
+    }
+
+    /**
+     * Marks that a bottom-right tree card was just rendered above the upcoming input prompt.
+     */
+    public static void armCornerTreeForNextPrompt() {
+        synchronized (TREE_LOCK) {
+            treeInitialTermSize = queryUnixTerminalSize();
+            treeArmedAfterMenu = isWidthEnough(treeInitialTermSize);
+            treeAnimatingAtPrompt = false;
+        }
+    }
+
+    /**
+     * Starts continuous live twinkling on the bottom-right tree while waiting at the menu prompt.
+     */
+    public static void startCornerTreeAtPrompt() {
+        if (System.console() == null && !"1".equals(System.getenv("HEPSITREND_IN_TERMINAL"))) {
+            return;
+        }
+        synchronized (TREE_LOCK) {
+            if (!treeArmedAfterMenu) {
+                return;
+            }
+            treeArmedAfterMenu = false;
+            treeAnimatingAtPrompt = true;
+            ensureTreeDaemonStarted();
+            TREE_LOCK.notifyAll();
+        }
+    }
+
+    /**
+     * Immediately halts live corner-tree redraws before new console output is printed.
+     */
+    public static void stopCornerTree() {
+        synchronized (TREE_LOCK) {
+            treeArmedAfterMenu = false;
+            treeAnimatingAtPrompt = false;
+        }
+    }
+
+    private static void ensureTreeDaemonStarted() {
+        if (treeDaemon != null && treeDaemon.isAlive()) {
+            return;
+        }
+        treeDaemon = new Thread(() -> {
+            while (true) {
+                try {
+                    synchronized (TREE_LOCK) {
+                        while (!treeAnimatingAtPrompt) {
+                            TREE_LOCK.wait();
+                        }
+                    }
+                    Thread.sleep(520);
+                    String currentSize = queryUnixTerminalSize();
+                    synchronized (TREE_LOCK) {
+                        if (!treeAnimatingAtPrompt) {
+                            continue;
+                        }
+                        if (treeInitialTermSize != null && !treeInitialTermSize.equals(currentSize)) {
+                            // Window was resized since menu draw — halt to avoid ghost frames.
+                            treeAnimatingAtPrompt = false;
+                            continue;
+                        }
+                        treeTick++;
+                        String[] rows = buildTreeInterior(treeTick, 22);
+                        StringBuilder packet = new StringBuilder(512);
+                        packet.append("\u001B7\u001B[?7l");
+                        for (int i = 0; i < 7; i++) {
+                            int up = 8 - i;
+                            packet.append("\u001B8\u001B[").append(up).append("A\u001B[102G").append(rows[i]);
+                        }
+                        packet.append("\u001B[?7h\u001B8");
+                        System.out.print(packet);
+                        System.out.flush();
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+            }
+        }, "hepsitrend-holiday-tree");
+        treeDaemon.setDaemon(true);
+        treeDaemon.start();
+    }
+
+    private static String queryUnixTerminalSize() {
+        String os = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);
+        if (os.contains("win")) {
+            return null;
+        }
+        try {
+            Process p = new ProcessBuilder("sh", "-c", "stty size </dev/tty 2>/dev/null").start();
+            byte[] out = p.getInputStream().readAllBytes();
+            p.waitFor();
+            String text = new String(out, java.nio.charset.StandardCharsets.UTF_8).trim();
+            return text.isEmpty() ? null : text;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static boolean isWidthEnough(String size) {
+        if (size == null) {
+            return true;
+        }
+        String[] parts = size.split("\\s+");
+        if (parts.length == 2) {
+            try {
+                return Integer.parseInt(parts[1]) >= PAGE_WIDTH;
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return true;
     }
 
     private static String[] buildTreeInterior(int f, int inner) {
