@@ -1,16 +1,23 @@
 package util;
 
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 final class HolidayFarewell {
 
+    private static final int MIN_COLUMNS = 36;
+    private static final int MIN_ROWS = 17;
+    private static final int MAX_SNOW = 350;
+    private static final long FRAME_MILLIS = 72L;
     private static final double TAU = 2 * Math.PI;
     private static final double GOLDEN_ANGLE = 2.39996;
     private static final double BRANCHES_AT = 1.2;
@@ -24,9 +31,19 @@ final class HolidayFarewell {
     private static final String MESSAGE = "MERRY CHRISTMAS 2027";
     private static final String NEEDLES = "xvVXW%&#@o^+";
     private static final String GARLAND = "~-=#@";
-    private static final String HOME = "\u001b[";
+    private static final String CSI = "\u001b[";
+    private static final String CLEAR_ALL = CSI + "H" + CSI + "2J" + CSI + "3J";
+    private static final String ALT_SCREEN_ON = CSI + "?1049h";
+    private static final String ALT_SCREEN_OFF = CSI + "?1049l";
+    private static final String HIDE_CURSOR = CSI + "?25l";
+    private static final String SHOW_CURSOR = CSI + "?25h";
+    private static final String WRAP_OFF = CSI + "?7l";
+    private static final String WRAP_ON = CSI + "?7h";
+    private static final String SYNC_START = CSI + "?2026h";
+    private static final String SYNC_END = CSI + "?2026l";
+    private static final File DEV_TTY = new File("/dev/tty");
     private static final String COLOR_TERM = System.getenv("COLORTERM");
-    private static final String NIGHT_SKY = HOME + ("truecolor".equalsIgnoreCase(COLOR_TERM)
+    private static final String NIGHT_SKY = CSI + ("truecolor".equalsIgnoreCase(COLOR_TERM)
             || "24bit".equalsIgnoreCase(COLOR_TERM) ? "48;2;8;13;24m" : "48;5;233m");
     private static final int[] MESSAGE_COLORS = {203, 222, 78};
     private static final int[][] GIFTS = {{-225, 522, 34, 203, 124}, {-112, 557, 28, 78, 29},
@@ -43,36 +60,143 @@ final class HolidayFarewell {
             return;
         }
         int[] size = terminalSize();
-        if (Thread.currentThread().isInterrupted() || size[0] < 36 || size[1] < 17) {
+        if (Thread.currentThread().isInterrupted() || size[0] < MIN_COLUMNS || size[1] < MIN_ROWS) {
             return;
         }
+
+        ConsoleUI.clearScreen();
+        Object resizeLock = new Object();
+        AtomicBoolean resizePending = new AtomicBoolean(false);
+        Object winchRegistration = installResizeSignal(resizeLock, resizePending);
+
         Scene scene = new Scene(size[0], size[1]);
-        System.out.print(NIGHT_SKY + HOME + "2J");
+        boolean wasTooSmall = false;
+        System.out.print(ALT_SCREEN_ON + HIDE_CURSOR + WRAP_OFF + NIGHT_SKY + CLEAR_ALL);
+        System.out.flush();
+
         long started = System.nanoTime();
         try {
-            for (double time = 0; time < END_AT; time = (System.nanoTime() - started) / 1_000_000_000.0) {
-                scene.draw(time);
-                Thread.sleep(72);
+            boolean firstFrame = true;
+            while (!Thread.currentThread().isInterrupted()) {
+                double time = (System.nanoTime() - started) / 1_000_000_000.0;
+                if (time >= END_AT) {
+                    break;
+                }
+                long frameStart = System.nanoTime();
+                resizePending.set(false);
+                int[] current = terminalSize();
+                if (Thread.currentThread().isInterrupted()) {
+                    break;
+                }
+
+                if (current[0] < MIN_COLUMNS || current[1] < MIN_ROWS) {
+                    if (!wasTooSmall) {
+                        System.out.print(WRAP_OFF + NIGHT_SKY + CLEAR_ALL + ConsoleUI.RESET);
+                        System.out.flush();
+                        wasTooSmall = true;
+                    }
+                } else {
+                    boolean resized = firstFrame || wasTooSmall || scene.resize(current[0], current[1]);
+                    firstFrame = false;
+                    wasTooSmall = false;
+                    String frame = scene.renderFrame(time, resized);
+
+                    if (resizePending.getAndSet(false)) {
+                        int[] updated = terminalSize();
+                        if (updated[0] >= MIN_COLUMNS && updated[1] >= MIN_ROWS) {
+                            scene.resize(updated[0], updated[1]);
+                            frame = scene.renderFrame(time, true);
+                        } else {
+                            System.out.print(WRAP_OFF + NIGHT_SKY + CLEAR_ALL + ConsoleUI.RESET);
+                            System.out.flush();
+                            wasTooSmall = true;
+                            frame = null;
+                        }
+                    }
+
+                    if (frame != null) {
+                        System.out.print(frame);
+                        System.out.flush();
+                    }
+                }
+
+                long elapsedMillis = (System.nanoTime() - frameStart) / 1_000_000L;
+                long waitMillis = FRAME_MILLIS - elapsedMillis;
+                if (waitMillis > 0) {
+                    synchronized (resizeLock) {
+                        if (!resizePending.get()) {
+                            resizeLock.wait(waitMillis);
+                        }
+                    }
+                    if (resizePending.get()) {
+                        Thread.sleep(16L);
+                    }
+                }
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } finally {
-            System.out.print(ConsoleUI.RESET + HOME + "H" + HOME + "2J");
+            restoreResizeSignal(winchRegistration);
+            System.out.print(SYNC_END + WRAP_ON + ALT_SCREEN_OFF + SHOW_CURSOR + ConsoleUI.RESET + CLEAR_ALL);
             System.out.flush();
         }
     }
 
+    private static Object installResizeSignal(Object resizeLock, AtomicBoolean resizePending) {
+        try {
+            Class<?> signalClass = Class.forName("sun.misc.Signal");
+            Class<?> handlerClass = Class.forName("sun.misc.SignalHandler");
+            Object winch = signalClass.getConstructor(String.class).newInstance("WINCH");
+            Object handler = Proxy.newProxyInstance(
+                    handlerClass.getClassLoader(),
+                    new Class<?>[]{handlerClass},
+                    (proxy, method, args) -> {
+                        if ("handle".equals(method.getName())) {
+                            resizePending.set(true);
+                            synchronized (resizeLock) {
+                                resizeLock.notifyAll();
+                            }
+                        }
+                        return null;
+                    }
+            );
+            Object previous = signalClass.getMethod("handle", signalClass, handlerClass)
+                    .invoke(null, winch, handler);
+            return new Object[]{signalClass, handlerClass, winch, previous};
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static void restoreResizeSignal(Object registration) {
+        if (!(registration instanceof Object[])) {
+            return;
+        }
+        try {
+            Object[] parts = (Object[]) registration;
+            Class<?> signalClass = (Class<?>) parts[0];
+            Class<?> handlerClass = (Class<?>) parts[1];
+            signalClass.getMethod("handle", signalClass, handlerClass)
+                    .invoke(null, parts[2], parts[3]);
+        } catch (Throwable ignored) {
+        }
+    }
+
     private static int[] terminalSize() {
-        int[] fallback = {80, 24};
+        int[] fallback = "1".equals(System.getenv("HEPSITREND_IN_TERMINAL"))
+                ? new int[]{120, 30}
+                : new int[]{80, 24};
         if (System.getProperty("os.name", "").startsWith("Windows")) {
             return fallback;
         }
         Process process = null;
         try {
-            process = new ProcessBuilder("stty", "size")
-                    .redirectInput(ProcessBuilder.Redirect.INHERIT)
-                    .redirectError(ProcessBuilder.Redirect.DISCARD)
-                    .start();
+            ProcessBuilder builder = new ProcessBuilder("stty", "size");
+            builder.redirectInput(DEV_TTY.canRead()
+                    ? ProcessBuilder.Redirect.from(DEV_TTY)
+                    : ProcessBuilder.Redirect.INHERIT);
+            builder.redirectError(ProcessBuilder.Redirect.DISCARD);
+            process = builder.start();
             if (process.waitFor(150, TimeUnit.MILLISECONDS) && process.exitValue() == 0) {
                 try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
                     String line = reader.readLine();
@@ -86,7 +210,7 @@ final class HolidayFarewell {
                     }
                 }
             }
-        } catch (IOException | NumberFormatException ignored) {
+        } catch (IOException | NumberFormatException | SecurityException ignored) {
             // Use the default dimensions when the terminal cannot report its size.
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -109,30 +233,24 @@ final class HolidayFarewell {
 
     private static final class Scene {
 
-        private final int width;
-        private final int height;
-        private final int firstColumn;
-        private final int firstRow;
-        private final double xScale;
-        private final double yScale;
-        private final char[] characters;
-        private final int[] colors;
-        private final double[] depth;
+        private int columns;
+        private int rows;
+        private int width;
+        private int height;
+        private int firstColumn;
+        private int firstRow;
+        private double xScale;
+        private double yScale;
+        private char[] characters;
+        private int[] colors;
+        private double[] depth;
         private final List<Point> tree = new ArrayList<>();
-        private final double[][] snow;
+        private final double[][] snow = new double[MAX_SNOW][4];
         private double sine;
         private double cosine;
+
         Scene(int columns, int rows) {
-            height = Math.min(68, rows - 2);
-            width = Math.min(200, columns - 1);
-            firstColumn = (columns - width) / 2 + 1;
-            firstRow = (rows - height - 1) / 2 + 1;
-            yScale = (height - 1) / 640.0;
-            xScale = Math.min((width - 1) / 565.0, yScale * 1.63);
-            characters = new char[width * height];
-            colors = new int[characters.length];
-            depth = new double[characters.length];
-            snow = new double[Math.min(350, Math.max(45, characters.length / 27))][4];
+            applyViewport(columns, rows);
             Random random = new Random(343);
             makeTree(random);
             for (double[] flake : snow) {
@@ -141,6 +259,28 @@ final class HolidayFarewell {
                 flake[2] = .022 + random.nextDouble() * .066;
                 flake[3] = random.nextDouble() * TAU;
             }
+        }
+
+        boolean resize(int newColumns, int newRows) {
+            if (newColumns == columns && newRows == rows) {
+                return false;
+            }
+            applyViewport(newColumns, newRows);
+            return true;
+        }
+
+        private void applyViewport(int newColumns, int newRows) {
+            columns = newColumns;
+            rows = newRows;
+            height = Math.max(1, Math.min(68, rows - 2));
+            width = Math.max(1, Math.min(200, columns - 1));
+            firstColumn = Math.max(1, (columns - width) / 2 + 1);
+            firstRow = Math.max(1, (rows - height - 1) / 2 + 1);
+            yScale = (height - 1) / 640.0;
+            xScale = Math.min((width - 1) / 565.0, yScale * 1.63);
+            characters = new char[width * height];
+            colors = new int[characters.length];
+            depth = new double[characters.length];
         }
 
         private void makeTree(Random random) {
@@ -192,7 +332,7 @@ final class HolidayFarewell {
             }
         }
 
-        void draw(double time) {
+        String renderFrame(double time, boolean fullClear) {
             Arrays.fill(characters, ' ');
             Arrays.fill(depth, Double.NEGATIVE_INFINITY);
             sine = Math.sin(time * Math.PI / 10);
@@ -215,11 +355,12 @@ final class HolidayFarewell {
                 drawStar(time);
             }
             drawMessage(time);
-            printFrame();
+            return buildFrame(fullClear);
         }
 
         private void drawSnow(double time) {
-            for (int i = 0; i < snow.length; i++) {
+            int flakeCount = Math.min(snow.length, Math.max(45, characters.length / 27));
+            for (int i = 0; i < flakeCount; i++) {
                 double[] flake = snow[i];
                 double x = (flake[0] + Math.sin(time * .3 + flake[3]) * .018 + 1) % 1;
                 double y = (flake[1] + time * flake[2]) % 1;
@@ -358,23 +499,37 @@ final class HolidayFarewell {
             }
         }
 
-        private void printFrame() {
-            StringBuilder frame = new StringBuilder();
-            frame.append(NIGHT_SKY);
+        private String buildFrame(boolean fullClear) {
+            StringBuilder frame = new StringBuilder(width * height + 512);
+            frame.append(SYNC_START).append(WRAP_OFF).append(HIDE_CURSOR).append(NIGHT_SKY);
+            if (fullClear) {
+                frame.append(CLEAR_ALL);
+            }
+            for (int r = 1; r < firstRow; r++) {
+                frame.append(CSI).append(r).append(";1H").append(CSI).append("2K");
+            }
+            String leftPad = firstColumn > 1 ? " ".repeat(firstColumn - 1) : "";
             for (int row = 0; row < height; row++) {
-                frame.append(HOME).append(firstRow + row).append(';').append(firstColumn).append('H');
+                frame.append(CSI).append(firstRow + row).append(";1H");
+                if (!leftPad.isEmpty()) {
+                    frame.append(leftPad);
+                }
                 int color = -1;
                 int end = (row + 1) * width;
                 for (int index = row * width; index < end; index++) {
                     if (characters[index] != ' ' && colors[index] != color) {
                         color = colors[index];
-                        frame.append(HOME).append("38;5;").append(color).append('m');
+                        frame.append(CSI).append("38;5;").append(color).append('m');
                     }
                     frame.append(characters[index]);
                 }
+                frame.append(CSI).append('K');
             }
-            System.out.print(frame.append(ConsoleUI.RESET));
-            System.out.flush();
+            for (int r = firstRow + height; r <= rows; r++) {
+                frame.append(CSI).append(r).append(";1H").append(CSI).append("2K");
+            }
+            frame.append(ConsoleUI.RESET).append(SYNC_END);
+            return frame.toString();
         }
     }
 

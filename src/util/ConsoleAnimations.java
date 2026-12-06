@@ -208,6 +208,7 @@ public final class ConsoleAnimations {
         int totalCols = LOGO[0].length();
         clearScreen();
         hideCursor();
+        System.out.print("\u001B[?7l");
         try {
             for (int step = 6; step <= totalCols + 14; step += 5) {
                 cursorHome();
@@ -229,6 +230,7 @@ public final class ConsoleAnimations {
                 pause(i == stages.length - 1 ? 320 : 160);
             }
         } finally {
+            System.out.print("\u001B[?7h");
             showCursor();
         }
     }
@@ -289,6 +291,7 @@ public final class ConsoleAnimations {
         String[] spinners = {"◐", "◓", "◑", "◒"};
         System.out.println();
         hideCursor();
+        System.out.print("\u001B[?7l");
         try {
             for (int stage = 0; stage < steps.length; stage++) {
                 for (int tick = 0; tick < 4; tick++) {
@@ -321,6 +324,7 @@ public final class ConsoleAnimations {
             System.out.println(fit(done.toString(), PAGE_WIDTH));
             pause(180);
         } finally {
+            System.out.print("\u001B[?7h");
             showCursor();
         }
     }
@@ -341,6 +345,7 @@ public final class ConsoleAnimations {
 
         System.out.println();
         hideCursor();
+        System.out.print("\u001B[?7l");
         boolean firstFrame = true;
         try {
             for (int step = 0; step <= totalSteps; step++) {
@@ -357,6 +362,7 @@ public final class ConsoleAnimations {
                 pause(finished ? 350 : delay);
             }
         } finally {
+            System.out.print("\u001B[?7h");
             showCursor();
         }
     }
@@ -413,6 +419,7 @@ public final class ConsoleAnimations {
         int inner = 76;
         String pad = "                      ";
         hideCursor();
+        System.out.print("\u001B[?7l");
         try {
             for (int i = 0; i <= 24; i++) {
                 cursorHome();
@@ -441,6 +448,7 @@ public final class ConsoleAnimations {
             System.out.println();
             HolidayFarewell.play();
         } finally {
+            System.out.print("\u001B[?7h");
             showCursor();
         }
     }
