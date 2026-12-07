@@ -12,6 +12,10 @@ import java.util.Random;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+/**
+ * Plays a full-screen 3D animated ASCII holiday tree farewell scene at application shutdown
+ * with live terminal resize handling and clean terminal restoration.
+ */
 final class HolidayFarewell {
 
     private static final int MIN_COLUMNS = 36;
@@ -54,6 +58,10 @@ final class HolidayFarewell {
     private HolidayFarewell() {
     }
 
+    /**
+     * Plays the closing holiday tree animation inside the alternate screen buffer until completion
+     * or user skip input, restoring terminal state on exit.
+     */
     static void play() {
         if (Thread.currentThread().isInterrupted() || "dumb".equals(System.getenv("TERM"))
                 || (System.console() == null && !"1".equals(System.getenv("HEPSITREND_IN_TERMINAL")))) {

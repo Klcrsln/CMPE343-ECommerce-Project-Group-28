@@ -108,6 +108,11 @@ public final class ConsoleAnimations {
         }
     }
 
+    /**
+     * Temporarily pauses corner-tree redraws while the active page is replayed after a resize.
+     *
+     * @return true if a corner tree was present at the current prompt
+     */
     static boolean pauseCornerTreeForResize() {
         synchronized (TREE_LOCK) {
             boolean present = treePresentAtPrompt;
@@ -116,6 +121,7 @@ public final class ConsoleAnimations {
         }
     }
 
+    /** Resumes corner-tree twinkling at the updated column offset after a resize replay. */
     static void resumeCornerTreeAfterResize() {
         if (System.console() == null && !"1".equals(System.getenv("HEPSITREND_IN_TERMINAL"))) {
             return;

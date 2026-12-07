@@ -5,8 +5,19 @@ import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Database access object for shopping cart rows in {@code cart_items}.
+ */
 public class CartDAO {
 
+    /**
+     * Loads all shopping cart items for a user along with live product details.
+     *
+     * @param conn open database connection
+     * @param userId cart owner's user ID
+     * @return ordered list of cart items
+     * @throws SQLException on database failure
+     */
     public List<CartItem> getCartItemsByUserId(Connection conn, int userId) throws SQLException {
         List<CartItem> items = new ArrayList<>();
         String sql = "SELECT c.user_id, c.product_id, c.quantity, " +
@@ -38,6 +49,14 @@ public class CartDAO {
         return items;
     }
 
+    /**
+     * Locks and returns all cart rows for a user inside an active checkout transaction.
+     *
+     * @param conn open transactional connection
+     * @param userId cart owner's user ID
+     * @return locked cart items ordered by product ID
+     * @throws SQLException on database failure
+     */
     public List<CartItem> lockAndGetCartItemsByUserId(Connection conn, int userId) throws SQLException {
         List<CartItem> items = new ArrayList<>();
         String sql = "SELECT user_id, product_id, quantity FROM cart_items " +
@@ -58,6 +77,15 @@ public class CartDAO {
         return items;
     }
 
+    /**
+     * Checks whether a product is already present in the user's cart.
+     *
+     * @param conn open database connection
+     * @param userId cart owner's user ID
+     * @param productId target product ID
+     * @return true if the item exists in the cart
+     * @throws SQLException on database failure
+     */
     public boolean itemExists(Connection conn, int userId, int productId) throws SQLException {
         String sql = "SELECT 1 FROM cart_items WHERE user_id = ? AND product_id = ?";
         try (PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -69,6 +97,16 @@ public class CartDAO {
         }
     }
 
+    /**
+     * Inserts a product into the cart or increments its quantity when already present.
+     *
+     * @param conn open database connection
+     * @param userId cart owner's user ID
+     * @param productId target product ID
+     * @param quantityToAdd positive quantity to add
+     * @return true if the cart was modified
+     * @throws SQLException on database failure
+     */
     public boolean addOrUpdateItem(Connection conn, int userId, int productId, int quantityToAdd) throws SQLException {
         String sql = "INSERT INTO cart_items (user_id, product_id, quantity) VALUES (?, ?, ?) " +
                      "ON DUPLICATE KEY UPDATE quantity = quantity + ?";
@@ -80,7 +118,17 @@ public class CartDAO {
             return stmt.executeUpdate() > 0;
         }
     }
-public boolean updateQuantity(Connection conn, int userId, int productId, int newQuantity)
+    /**
+     * Updates the quantity of an existing cart item.
+     *
+     * @param conn open database connection
+     * @param userId cart owner's user ID
+     * @param productId target product ID
+     * @param newQuantity new positive quantity
+     * @return true if the stored quantity matches {@code newQuantity}
+     * @throws SQLException on database failure
+     */
+    public boolean updateQuantity(Connection conn, int userId, int productId, int newQuantity)
         throws SQLException {
 
     String sql = "UPDATE cart_items SET quantity = ? " +
@@ -106,6 +154,15 @@ public boolean updateQuantity(Connection conn, int userId, int productId, int ne
         }
     }
 }
+    /**
+     * Removes a single product from the user's cart.
+     *
+     * @param conn open database connection
+     * @param userId cart owner's user ID
+     * @param productId target product ID
+     * @return true if a row was removed
+     * @throws SQLException on database failure
+     */
     public boolean removeItem(Connection conn, int userId, int productId) throws SQLException {
         String sql = "DELETE FROM cart_items WHERE user_id = ? AND product_id = ?";
         try (PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -116,7 +173,15 @@ public boolean updateQuantity(Connection conn, int userId, int productId, int ne
     }
 
     
-public boolean clearCart(Connection conn, int userId) throws SQLException {
+    /**
+     * Deletes all items from the user's cart.
+     *
+     * @param conn open database connection
+     * @param userId cart owner's user ID
+     * @return true if at least one row was deleted
+     * @throws SQLException on database failure
+     */
+    public boolean clearCart(Connection conn, int userId) throws SQLException {
     String sql = "DELETE FROM cart_items WHERE user_id = ?";
 
     try (PreparedStatement stmt = conn.prepareStatement(sql)) {

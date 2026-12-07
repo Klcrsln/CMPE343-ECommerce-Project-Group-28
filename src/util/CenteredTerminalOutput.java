@@ -39,6 +39,12 @@ final class CenteredTerminalOutput {
     private CenteredTerminalOutput() {
     }
 
+    /**
+     * Installs the centering wrapper on {@code System.out} and starts the terminal resize watcher.
+     *
+     * @param onPauseBeforeResize callback invoked before replaying the page on resize
+     * @param onResumeAfterResize callback invoked after replaying when the pause callback returned true
+     */
     static void install(BooleanSupplier onPauseBeforeResize, Runnable onResumeAfterResize) {
         if (centeredOut == null) {
             OutputStream raw = new BufferedOutputStream(new FileOutputStream(FileDescriptor.out), 8192);
@@ -49,6 +55,11 @@ final class CenteredTerminalOutput {
         refreshLeftMargin();
     }
 
+    /**
+     * Recomputes the left margin from the current terminal width.
+     *
+     * @return horizontal left margin in spaces
+     */
     static int refreshLeftMargin() {
         int cols = queryTerminalColumns();
         lastRenderedColumns = cols;
@@ -56,23 +67,41 @@ final class CenteredTerminalOutput {
         return leftMargin;
     }
 
+    /** @return current horizontal left margin in spaces */
     static int getLeftMargin() { return leftMargin; }
 
+    /** Clears the buffered current-page snapshot. */
     static void resetRecordedPage() { if (centeredOut != null) centeredOut.resetRecordedPage(); }
 
+    /** Marks that the cursor returned to column 1 of a new line after user input. */
     static void markLineStart() { if (centeredOut != null) centeredOut.markLineStart(); }
 
+    /**
+     * Toggles whether a multi-frame animation is active to pause page replay recording.
+     *
+     * @param active true while an animation is running
+     */
     static void setAnimationActive(boolean active) {
         animationActive = active;
         if (centeredOut != null) centeredOut.setRecordingEnabled(!active);
     }
 
+    /**
+     * Suspends or resumes automatic horizontal margin injection.
+     *
+     * @param suspended true to bypass margin injection
+     */
     static void setSuspended(boolean suspended) {
         if (centeredOut == null) return;
         if (suspended) centeredOut.suspendCentering();
         else centeredOut.resumeCentering();
     }
 
+    /**
+     * Writes raw UTF-8 text directly to the underlying terminal stream without margin injection.
+     *
+     * @param text raw ANSI text to write
+     */
     static void writeRaw(String text) {
         if (centeredOut != null) {
             try {

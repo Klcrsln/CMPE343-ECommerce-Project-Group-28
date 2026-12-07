@@ -8,6 +8,9 @@ import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Database access object for coupon definitions, owned user vouchers and Lucky Wheel spins.
+ */
 public class CouponDAO {
 
     private static final String USER_COUPON_SELECT =
@@ -22,6 +25,14 @@ public class CouponDAO {
             + "AND (c.valid_from IS NULL OR c.valid_from <= NOW()) "
             + "AND (c.valid_until IS NULL OR c.valid_until >= NOW()) ";
 
+    /**
+     * Lists unused, currently valid coupons owned by a user.
+     *
+     * @param conn open database connection
+     * @param userId coupon owner's user ID
+     * @return available user coupons
+     * @throws SQLException on database failure
+     */
     public List<UserCoupon> getAvailableUserCoupons(Connection conn, int userId) throws SQLException {
         String sql = USER_COUPON_SELECT + "WHERE uc.user_id = ? AND uc.is_used = FALSE AND "
                 + VALID_NOW + "ORDER BY uc.user_coupon_id";
@@ -55,6 +66,15 @@ public class CouponDAO {
         return list;
     }
 
+    /**
+     * Locks and returns an unused, currently valid owned coupon for atomic checkout redemption.
+     *
+     * @param conn open transactional connection
+     * @param userId coupon owner's user ID
+     * @param userCouponId target {@code user_coupons} ID
+     * @return locked coupon, or {@code null} if unavailable
+     * @throws SQLException on database failure
+     */
     public UserCoupon getAndLockUserCoupon(
             Connection conn, int userId, int userCouponId)
             throws SQLException {
@@ -76,6 +96,15 @@ public class CouponDAO {
         }
     }
 
+    /**
+     * Marks an owned coupon as used only if it is still unused.
+     *
+     * @param conn open transactional connection
+     * @param userCouponId target {@code user_coupons} ID
+     * @param userId coupon owner's user ID
+     * @return true if the coupon was marked used
+     * @throws SQLException on database failure
+     */
     public boolean markCouponAsUsedAtomically(
             Connection conn, int userCouponId, int userId)
             throws SQLException {
@@ -205,7 +234,16 @@ public class CouponDAO {
         }
     }
 
-    // Prevents assigning more than one coupon to the same order.
+    /**
+     * Assigns a won coupon to a user for a given order at most once.
+     *
+     * @param conn open transactional connection
+     * @param userId winner's user ID
+     * @param couponId won coupon definition ID
+     * @param sourceOrderId qualifying completed order ID
+     * @return true if the coupon was assigned
+     * @throws SQLException on database failure
+     */
     public boolean assignCouponToUserOncePerOrder(
             Connection conn, int userId, int couponId, int sourceOrderId)
             throws SQLException {

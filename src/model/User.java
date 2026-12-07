@@ -90,67 +90,82 @@ public abstract class User {
         }
     }
 
+    /** @return unique user ID */
     public int getUserId() {
         return userId;
     }
 
+    /** @return account username */
     public String getUsername() {
         return username;
     }
 
+    /** @return BCrypt password hash */
     public String getPasswordHash() {
         return passwordHash;
     }
 
+    /** @return user's first name */
     public String getName() {
         return name;
     }
 
+    /** @return user's surname */
     public String getSurname() {
         return surname;
     }
 
+    /** @return user's email address */
     public String getEmail() {
         return email;
     }
 
+    /** @return user's role */
     public Role getRole() {
         return role;
     }
 
+    /** @return current seller application status */
     public SellerStatus getSellerStatus() {
         return sellerStatus;
     }
 
+    /** @return account creation timestamp */
     public LocalDateTime getCreatedAt() {
         return createdAt;
     }
 
+    /** @param username new non-blank username */
     public void setUsername(String username) {
         validateRequiredField(username, "Username");
         this.username = username;
     }
 
+    /** @param passwordHash new non-blank BCrypt password hash */
     public void setPasswordHash(String passwordHash) {
         validateRequiredField(passwordHash, "Password hash");
         this.passwordHash = passwordHash;
     }
 
+    /** @param name new non-blank first name */
     public void setName(String name) {
         validateRequiredField(name, "Name");
         this.name = name;
     }
 
+    /** @param surname new non-blank surname */
     public void setSurname(String surname) {
         validateRequiredField(surname, "Surname");
         this.surname = surname;
     }
 
+    /** @param email new non-blank email address */
     public void setEmail(String email) {
         validateRequiredField(email, "Email");
         this.email = email;
     }
 
+    /** @param sellerStatus updated seller status consistent with the user's role */
     public void setSellerStatus(SellerStatus sellerStatus) {
         validateRoleAndStatus(this.role, sellerStatus);
         this.sellerStatus = sellerStatus;
